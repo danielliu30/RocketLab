@@ -1,0 +1,4 @@
+satelliteId,timestamp,altitude,velocity,status
+SAT-BULK-1,2026-12-29T14:00:00Z,505.2,7.51,healthy
+SAT-BULK-2,2026-12-29T14:05:00Z,498.7,7.49,degraded
+SAT-BULK-3,2026-12-29T14:10:00Z,612.0,7.83,critical

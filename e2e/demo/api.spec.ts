@@ -116,3 +116,31 @@ test('API — DELETE /telemetry/{id} removes the entry', async ({ page }) => {
   await type(page, block.locator('input[placeholder="telemetry_id"]'), createdId, 25);
   await execute(block, '204');
 });
+
+test('API — POST /telemetry/batch accepts a CSV file', async ({ page, request }) => {
+  // Clean prior demo rows so the demo shows real creates, not replays.
+  const existing = await request.get(`${API}/telemetry?satelliteId=SAT-BULK&page_size=100`);
+  for (const row of (await existing.json()).items) {
+    await request.delete(`${API}/telemetry/${row.id}`);
+  }
+  const block = await openOperation(
+    page,
+    '#operations-default-create_telemetry_batch_telemetry_batch_post',
+  );
+  const body = block.locator('textarea.body-param__text');
+  await body.click();
+  await body.fill('');
+  await body.pressSequentially(
+    'satelliteId,timestamp,altitude,velocity,status\n' +
+      'SAT-BULK-1,2026-12-29T14:00:00Z,505.2,7.51,healthy\n' +
+      'SAT-BULK-2,2026-12-29T14:05:00Z,498.7,7.49,degraded\n',
+    { delay: 12 },
+  );
+  await beat(page, 600);
+  await execute(block, '200');
+  await expect(block).toContainText('"created"');
+  const done = await request.get(`${API}/telemetry?satelliteId=SAT-BULK&page_size=100`);
+  for (const row of (await done.json()).items) {
+    await request.delete(`${API}/telemetry/${row.id}`);
+  }
+});

@@ -27,7 +27,8 @@ only (not the queue wait).
 |---|---|
 | `config.py` | Frozen `Settings` dataclass; every knob is an env var |
 | `main.py` | App factory: opens DB, seeds, wires collaborators, starts relay in lifespan |
-| `api/routes/telemetry.py` | Thin HTTP layer: query parsing, `response_model`, headers/status codes, idempotency-key claim → replay |
+| `api/routes/telemetry.py` | Thin HTTP layer: query parsing, `response_model`, headers/status codes, idempotency-key claim → replay, `/telemetry/batch` CSV |
+| `telemetry/batch.py` | `text/csv` → `TelemetryCreate` rows; any bad row 422s with its line number, 500-row cap |
 | `api/routes/health.py` | `/healthz` — dependency-free liveness |
 | `api/routes/metrics.py` | `/metrics` — counter snapshot + repo gauges |
 | `api/deps.py` | Pulls wired collaborators off `app.state` |
