@@ -30,6 +30,7 @@ export interface TelemetryPage {
 export interface TelemetryQuery {
   satelliteId?: string;
   status?: Status;
+  sort?: string;
   page?: number;
   page_size?: number;
 }

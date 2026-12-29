@@ -1,11 +1,11 @@
 /** Single owner of dashboard data. A request-sequence counter discards stale
  * responses so an out-of-order refresh can't clobber newer state. */
 
-import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useReducer, useRef } from 'react';
 
 import { api, ApiError } from '../api/client';
 import type { Status, Telemetry, TelemetryCreate, TelemetryPage } from '../api/types';
-import { nextSort, sortTelemetry, type SortDir, type SortKey } from '../utils/sort';
+import { nextSort, type SortDir, type SortKey } from '../utils/sort';
 
 interface Filters {
   satelliteId: string;
@@ -94,6 +94,7 @@ export function useTelemetry() {
       const data = await api.listTelemetry({
         satelliteId: state.filters.satelliteId.trim() || undefined,
         status: state.filters.status ?? undefined,
+        sort: `${state.sortDir === 'desc' ? '-' : ''}${state.sortKey}`,
         page: state.page,
         page_size: state.pageSize,
       });
@@ -101,7 +102,7 @@ export function useTelemetry() {
     } catch (err) {
       if (n === seq.current) dispatch({ type: 'failed', error: message(err) });
     }
-  }, [state.filters, state.page, state.pageSize]);
+  }, [state.filters, state.sortKey, state.sortDir, state.page, state.pageSize]);
 
   useEffect(() => {
     void refresh();
@@ -138,10 +139,8 @@ export function useTelemetry() {
     [refresh],
   );
 
-  const sorted = useMemo(
-    () => sortTelemetry(state.items, state.sortKey, state.sortDir),
-    [state.items, state.sortKey, state.sortDir],
-  );
+  // Rows arrive already ordered — sorting happens in the API query.
+  const sorted = state.items;
 
   return { state, sorted, refresh, setFilters, setPage, setSort, addEntry, removeEntry };
 }
