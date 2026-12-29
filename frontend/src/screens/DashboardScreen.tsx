@@ -15,7 +15,7 @@ import { theme } from '../theme/theme';
 export function DashboardScreen() {
   const tl = useTelemetry();
   const metrics = useMetrics();
-  const { state, sorted } = tl;
+  const { state } = tl;
   const [dismissed, setDismissed] = useState(false);
   // A *new* error must surface even after the user dismissed the last one.
   useEffect(() => {
@@ -48,13 +48,13 @@ export function DashboardScreen() {
 
           {/* Refetches keep the last rows — the spinner is only for the
               very first load, when there's nothing to show yet. */}
-          {state.loading && sorted.length === 0 ? (
+          {state.loading && state.items.length === 0 ? (
             <Spinner />
           ) : (
             <>
-              <TelemetryChart items={sorted} />
+              <TelemetryChart items={state.items} />
               <TelemetryTable
-                items={sorted}
+                items={state.items}
                 sortKey={state.sortKey}
                 sortDir={state.sortDir}
                 onSort={tl.setSort}
