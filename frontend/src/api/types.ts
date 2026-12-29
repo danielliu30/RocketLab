@@ -20,6 +20,12 @@ export interface TelemetryCreate {
   status: Status;
 }
 
+export interface TelemetryBatchResult {
+  items: Telemetry[];
+  created: number;
+  replayed: number;
+}
+
 export interface TelemetryPage {
   items: Telemetry[];
   total: number;

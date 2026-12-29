@@ -5,9 +5,15 @@ import { STATUSES, type Status, type TelemetryCreate } from '../api/types';
 import { theme } from '../theme/theme';
 import { isValid, validateEntry, type FormErrors, type FormInput } from '../utils/validate';
 
+interface UploadResult {
+  created: number;
+  replayed: number;
+}
+
 interface Props {
   submitting: boolean;
   onSubmit: (payload: TelemetryCreate) => Promise<void>;
+  onUpload?: (csv: string) => Promise<UploadResult | null>;
 }
 
 const EMPTY: FormInput = { satelliteId: '', timestamp: '', altitude: '', velocity: '', status: '' };
@@ -52,10 +58,27 @@ function Field({
   );
 }
 
-export function TelemetryForm({ submitting, onSubmit }: Props) {
+export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState<FormInput>(EMPTY);
   const [errors, setErrors] = useState<FormErrors>({});
+  const [uploadNote, setUploadNote] = useState('');
+
+  const pickCsv = () => {
+    // Web-only file picker — a hidden <input type=file> driven imperatively.
+    const picker = document.createElement('input');
+    picker.type = 'file';
+    picker.accept = '.csv';
+    picker.onchange = async () => {
+      const file = picker.files?.[0];
+      if (!file || !onUpload) return;
+      const result = await onUpload(await file.text());
+      if (result) {
+        setUploadNote(`${result.created} CREATED · ${result.replayed} REPLAYED`);
+      }
+    };
+    picker.click();
+  };
 
   const set = (key: keyof FormInput) => (text: string) =>
     setInput((prev) => ({ ...prev, [key]: text }));
@@ -77,9 +100,21 @@ export function TelemetryForm({ submitting, onSubmit }: Props) {
 
   if (!open) {
     return (
-      <Pressable style={styles.addButton} onPress={() => setOpen(true)} testID="open-form">
-        <Text style={styles.addButtonText}>+ ADD TELEMETRY ENTRY</Text>
-      </Pressable>
+      <View style={styles.actionRow}>
+        <Pressable style={styles.addButton} onPress={() => setOpen(true)} testID="open-form">
+          <Text style={styles.addButtonText}>+ ADD TELEMETRY ENTRY</Text>
+        </Pressable>
+        {onUpload ? (
+          <Pressable style={styles.uploadButton} onPress={pickCsv} testID="upload-csv">
+            <Text style={styles.uploadButtonText}>⇪ UPLOAD CSV</Text>
+          </Pressable>
+        ) : null}
+        {uploadNote ? (
+          <Text style={styles.uploadNote} testID="upload-note">
+            {uploadNote}
+          </Text>
+        ) : null}
+      </View>
     );
   }
 
@@ -175,10 +210,26 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: theme.radius,
     paddingVertical: 10,
+    paddingHorizontal: 14,
     alignItems: 'center',
-    marginTop: 12,
   },
   addButtonText: { color: theme.colors.accent, fontSize: 12, fontWeight: '700', letterSpacing: 1 },
+  actionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
+  uploadButton: {
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    borderRadius: theme.radius,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+  },
+  uploadButtonText: {
+    color: theme.colors.text,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 1,
+  },
+  uploadNote: { color: theme.colors.muted, fontSize: 11, letterSpacing: 0.5 },
   form: {
     backgroundColor: theme.colors.panel,
     borderColor: theme.colors.border,

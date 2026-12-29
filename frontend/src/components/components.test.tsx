@@ -147,4 +147,11 @@ describe('TelemetryForm', () => {
     fireEvent.changeText(alt, '5a-5x.0');
     expect(alt.props.value).toBe('55.0');
   });
+
+  it('shows the CSV upload button only when onUpload is provided', () => {
+    render(<TelemetryForm submitting={false} onSubmit={jest.fn()} onUpload={jest.fn()} />);
+    expect(screen.getByTestId('upload-csv')).toBeTruthy();
+    render(<TelemetryForm submitting={false} onSubmit={jest.fn()} />);
+    expect(screen.queryByTestId('upload-csv')).toBeNull();
+  });
 });

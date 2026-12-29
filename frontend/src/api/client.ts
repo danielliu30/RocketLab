@@ -2,7 +2,14 @@
  * backoff + jitter, honors Retry-After, and sends an Idempotency-Key on POST
  * so a retried mutation can't double-write. */
 
-import type { Metrics, Telemetry, TelemetryCreate, TelemetryPage, TelemetryQuery } from './types';
+import type {
+  TelemetryBatchResult,
+  Metrics,
+  Telemetry,
+  TelemetryCreate,
+  TelemetryPage,
+  TelemetryQuery,
+} from './types';
 
 export class ApiError extends Error {
   constructor(
@@ -99,6 +106,14 @@ export const api = {
         'idempotency-key': newIdempotencyKey(),
       },
       body: JSON.stringify(body),
+    });
+  },
+
+  uploadCsv(csv: string): Promise<TelemetryBatchResult> {
+    return request<TelemetryBatchResult>('/telemetry/batch', {
+      method: 'POST',
+      headers: { 'content-type': 'text/csv', 'idempotency-key': newIdempotencyKey() },
+      body: csv,
     });
   },
 

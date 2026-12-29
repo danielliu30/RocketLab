@@ -79,7 +79,11 @@ export function DashboardScreen() {
             </Pressable>
           </View>
 
-          <TelemetryForm submitting={state.submitting} onSubmit={tl.addEntry} />
+          <TelemetryForm
+            submitting={state.submitting}
+            onSubmit={tl.addEntry}
+            onUpload={tl.uploadCsv}
+          />
         </View>
       </ScrollView>
     </SafeAreaView>

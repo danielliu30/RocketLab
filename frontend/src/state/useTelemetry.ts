@@ -130,6 +130,22 @@ export function useTelemetry() {
     [refresh],
   );
 
+  const uploadCsv = useCallback(
+    async (csv: string) => {
+      dispatch({ type: 'submitting', submitting: true });
+      try {
+        const result = await api.uploadCsv(csv);
+        dispatch({ type: 'submitting', submitting: false });
+        await refresh();
+        return result;
+      } catch (err) {
+        dispatch({ type: 'failed', error: message(err) });
+        return null;
+      }
+    },
+    [refresh],
+  );
+
   const removeEntry = useCallback(
     async (id: string) => {
       dispatch({ type: 'request' });
@@ -146,5 +162,5 @@ export function useTelemetry() {
   // Rows arrive already ordered — sorting happens in the API query.
   const sorted = state.items;
 
-  return { state, sorted, refresh, setFilters, setPage, setSort, addEntry, removeEntry };
+  return { state, sorted, refresh, setFilters, setPage, setSort, addEntry, uploadCsv, removeEntry };
 }
