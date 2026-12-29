@@ -103,15 +103,12 @@ async def test_pagination(client):
 
 
 async def test_list_page_reads_one_snapshot(app, client):
-    """COUNT + SELECT run under the write lock, so a committed write can't
-    interleave between them and tear total from items."""
+    """Reads run on a dedicated connection: a held write lock can't stall
+    them, and the read transaction keeps COUNT + SELECT on one snapshot."""
     await client.post("/telemetry", json=ENTRY)
     repo = app.state.repo
     async with repo.write_lock:
-        task = asyncio.create_task(repo.list_page(None, None, 1, 20))
-        await asyncio.sleep(0.05)
-        assert not task.done()  # queued behind the held write lock
-    rows, total = await task
+        rows, total = await repo.list_page(None, None, 1, 20)
     assert total == 1 and len(rows) == 1
 
 

@@ -80,22 +80,32 @@ class TelemetryRepository:
             params.append(status)
         clause = f"WHERE {' AND '.join(where)}" if where else ""
 
-        # Every write funnels through write_lock, so holding it here keeps the
-        # COUNT and the page SELECT on one snapshot — a commit can't slip in
-        # between the two statements and tear total from items.
-        async with self.write_lock:
-            cur = await self._conn.execute(
-                f"SELECT COUNT(*) AS n FROM telemetry {clause}", params
-            )
-            total = (await cur.fetchone())["n"]
+        # A read transaction keeps the COUNT and the page SELECT on one WAL
+        # snapshot — a commit can't slip between them and tear total from
+        # items. On a dedicated read connection this never queues behind a
+        # writer; sharing one connection (in-memory) falls back to the write
+        # lock so the BEGIN can't collide with an open write transaction.
+        lock = self.read_lock if self._read is not self._conn else self.write_lock
+        async with lock:
+            await self._read.execute("BEGIN")
+            try:
+                cur = await self._read.execute(
+                    f"SELECT COUNT(*) AS n FROM telemetry {clause}", params
+                )
+                total = (await cur.fetchone())["n"]
 
-            order = SORT_ORDERS.get(sort, SORT_ORDERS[DEFAULT_SORT])
-            cur = await self._conn.execute(
-                f"SELECT * FROM telemetry {clause}"
-                f" ORDER BY {order}, id LIMIT ? OFFSET ?",
-                (*params, page_size, (page - 1) * page_size),
-            )
-            return list(await cur.fetchall()), total
+                order = SORT_ORDERS.get(sort, SORT_ORDERS[DEFAULT_SORT])
+                cur = await self._read.execute(
+                    f"SELECT * FROM telemetry {clause}"
+                    f" ORDER BY {order}, id LIMIT ? OFFSET ?",
+                    (*params, page_size, (page - 1) * page_size),
+                )
+                rows = list(await cur.fetchall())
+                await self._read.commit()
+                return rows, total
+            except BaseException:
+                await self._read.rollback()
+                raise
 
     async def stats(self) -> dict:
         """Gauge values for /metrics: table totals + outbox depth by state."""
