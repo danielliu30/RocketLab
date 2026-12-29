@@ -7,7 +7,7 @@ PIP := $(VENV)/bin/pip
 PYTEST := $(VENV)/bin/pytest
 UVICORN := $(VENV)/bin/uvicorn
 
-.PHONY: setup dev-api dev-web test test-backend test-frontend smoke e2e test-all docker-up docker-down clean contract
+.PHONY: setup dev-api dev-web test test-backend test-frontend smoke e2e test-all docker-up docker-down clean contract load
 
 setup: $(VENV)/bin/activate
 	cd frontend && npm ci
@@ -41,6 +41,10 @@ test-all: test smoke
 # Deliberate API contract change: regenerates backend/openapi.json.
 contract: $(VENV)/bin/activate
 	cd backend && UPDATE_CONTRACT=1 ../$(PYTEST) -q tests/test_contract.py
+
+# Load driver; override e.g. `make load ARGS="--base-url http://localhost:8001 --reads 5000"`
+load: $(VENV)/bin/activate
+	$(VENV)/bin/python scripts/load.py $(ARGS)
 
 docker-up:
 	docker compose up -d --build
