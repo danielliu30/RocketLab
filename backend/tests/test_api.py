@@ -200,3 +200,40 @@ async def test_batch_empty_rejected(client):
 async def test_batch_wrong_content_type_rejected(client):
     resp = await client.post("/telemetry/batch", json={"items": []})
     assert resp.status_code == 422
+
+
+async def test_batch_rejects_extra_column(client):
+    csv_text = (
+        "satelliteId,timestamp,altitude,velocity,status,note\n"
+        "SAT-B1,2026-12-28T10:00:00Z,500.0,7.5,healthy,x\n"
+    )
+    resp = await client.post("/telemetry/batch", content=csv_text, headers=CSV_TYPE)
+    assert resp.status_code == 422
+
+
+async def test_batch_row_with_extra_field_rejected(client):
+    csv_text = _csv(("SAT-B1", "2026-12-28T10:00:00Z", 500.0, 7.5, "healthy", "junk"))
+    resp = await client.post("/telemetry/batch", content=csv_text, headers=CSV_TYPE)
+    assert resp.status_code == 422
+    assert "row 2" in resp.json()["detail"]
+
+
+async def test_batch_trims_whitespace_and_skips_blanks(client):
+    csv_text = _csv(
+        (" SAT-B1 ", " 2026-12-28T13:00:00Z", " 500.0 ", " 7.5 ", " healthy "),
+        ("", "", "", "", ""),
+        ("SAT-B4", "2026-12-28T13:05:00Z", 480.0, 7.4, "degraded"),
+    )
+    resp = await client.post("/telemetry/batch", content=csv_text, headers=CSV_TYPE)
+    assert resp.status_code == 200
+    assert resp.json()["created"] == 2
+
+
+async def test_batch_over_max_rows_rejected_early(client):
+    rows = "".join(
+        f"SAT-B{i},2026-12-28T10:{i % 60:02d}:00Z,500,7.5,healthy\n"
+        for i in range(600)
+    )
+    resp = await client.post("/telemetry/batch", content=CSV_HEADER + rows, headers=CSV_TYPE)
+    assert resp.status_code == 422
+    assert "500" in resp.json()["detail"]
