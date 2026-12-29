@@ -27,7 +27,7 @@ RocketLab/
 │   │   └── telemetry/         # models, repository, service, outbox, cache
 │   └── tests/                 # pytest per concern: api, validation, dedup,
 │                              # concurrency, rate limit, timeout, outbox,
-│                              # metrics, contract
+│                              # metrics, errors, contract
 ├── frontend/
 │   └── src/
 │       ├── api/               # retrying fetch client + types

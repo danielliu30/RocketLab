@@ -27,17 +27,17 @@ only (not the queue wait).
 |---|---|
 | `config.py` | Frozen `Settings` dataclass; every knob is an env var |
 | `main.py` | App factory: opens DB, seeds, wires collaborators, starts relay in lifespan |
-| `api/routes/telemetry.py` | Thin HTTP layer: query parsing, `response_model`, headers/status codes, idempotency-key replay |
+| `api/routes/telemetry.py` | Thin HTTP layer: query parsing, `response_model`, headers/status codes, idempotency-key claim → replay |
 | `api/routes/health.py` | `/healthz` — dependency-free liveness |
 | `api/routes/metrics.py` | `/metrics` — counter snapshot + repo gauges |
 | `api/deps.py` | Pulls wired collaborators off `app.state` |
 | `telemetry/models.py` | Pydantic wire contracts: aware-timestamp enforcement, `gt=0` fields, status Literal |
 | `telemetry/repository.py` | SQL only. All writes under `asyncio.Lock` + `BEGIN IMMEDIATE` so row+event commit atomically; `INSERT OR IGNORE` on the `(satellite_id, timestamp)` natural key gives dedup |
 | `telemetry/service.py` | Business rules: dedup replay decisions, cache invalidation |
-| `telemetry/outbox.py` | `OutboxRelay` task: polls pending events, delivers with exp backoff + jitter, dead-letters past `max_attempts`, prunes processed rows |
+| `telemetry/outbox.py` | `OutboxRelay` task: polls pending events, delivers with exp backoff + jitter, dead-letters past `max_attempts`, prunes processed rows on an interval |
 | `telemetry/cache.py` | `ReadCache`: versioned page results; version bumps on mutation; derives `ETag` |
 | `core/errors.py` | `ApiError` → `{"detail": …}`; `retryable_response()` builds 429/503/504 + `Retry-After` |
-| `core/middleware/rate_limit.py` | Per-IP token buckets — reads and writes have separate budgets (writes half-sized) |
+| `core/middleware/rate_limit.py` | Per-client-IP token buckets (XFF behind `TRUSTED_PROXIES`, idle buckets evicted) — reads and writes have separate budgets (writes half-sized) |
 | `core/middleware/concurrency.py` | In-flight semaphore (waits briefly → 503) + 64KB body cap (→ 413) |
 | `core/middleware/timeout.py` | `wait_for` around the handler → 504 |
 | `core/middleware/metrics.py` | `MetricsRegistry` counters by route/status; skips `/healthz` |
