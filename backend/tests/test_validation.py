@@ -27,6 +27,15 @@ async def test_missing_field_422(client):
     assert (await client.post("/telemetry", json=body)).status_code == 422
 
 
+async def test_422_detail_is_a_string(client):
+    """Clients surface `detail` directly — it must not be the raw error array."""
+    resp = await client.post("/telemetry", json={**ENTRY, "altitude": -1})
+    assert resp.status_code == 422
+    detail = resp.json()["detail"]
+    assert isinstance(detail, str)
+    assert "altitude" in detail
+
+
 async def test_page_size_clamped(client):
     resp = await client.get("/telemetry", params={"page_size": 100000})
     assert resp.status_code == 200

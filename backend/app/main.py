@@ -6,11 +6,12 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import health, metrics, telemetry
 from app.config import Settings, get_settings
-from app.core.errors import ApiError, api_error_handler
+from app.core.errors import ApiError, api_error_handler, validation_error_handler
 from app.core.middleware.concurrency import ConcurrencyMiddleware
 from app.core.middleware.metrics import MetricsMiddleware, MetricsRegistry
 from app.core.middleware.rate_limit import RateLimitMiddleware
@@ -79,6 +80,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(MetricsMiddleware, registry=app.state.metrics)
 
     app.add_exception_handler(ApiError, api_error_handler)
+    app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.include_router(health.router)
     app.include_router(metrics.router)
     app.include_router(telemetry.router)
