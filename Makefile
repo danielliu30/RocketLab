@@ -7,7 +7,7 @@ PIP := $(VENV)/bin/pip
 PYTEST := $(VENV)/bin/pytest
 UVICORN := $(VENV)/bin/uvicorn
 
-.PHONY: setup dev-api dev-web lint fmt test test-backend test-frontend smoke e2e test-all docker-up docker-down clean contract load
+.PHONY: setup dev-api dev-web lint fmt test test-backend test-frontend smoke e2e demo test-all docker-up docker-down clean contract load
 
 setup: $(VENV)/bin/activate
 	cd frontend && npm ci
@@ -43,6 +43,10 @@ smoke:
 
 e2e:
 	cd e2e && npm ci && npx playwright install chromium && npx playwright test
+
+# Per-component walkthroughs — every test records a .webm to e2e/demo-results/.
+demo:
+	cd e2e && npm ci && npx playwright install chromium && npx playwright test --config=demo.config.ts
 
 test-all: test smoke
 
