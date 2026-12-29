@@ -1,0 +1,37 @@
+"""Pydantic schemas. `TelemetryCreate` is the wire contract; `Telemetry` is
+what the API returns (server-assigned id + createdAt)."""
+
+from datetime import datetime, timezone
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator
+
+Status = Literal["healthy", "degraded", "critical"]
+STATUSES = ("healthy", "degraded", "critical")
+
+
+class TelemetryCreate(BaseModel):
+    satelliteId: str = Field(min_length=1, max_length=64)
+    timestamp: datetime
+    altitude: float = Field(gt=0)
+    velocity: float = Field(gt=0)
+    status: Status
+
+    @field_validator("timestamp")
+    @classmethod
+    def _require_aware(cls, v: datetime) -> datetime:
+        if v.tzinfo is None:
+            raise ValueError("timestamp must include a timezone (ISO 8601, e.g. 2026-12-27T08:15:00Z)")
+        return v.astimezone(timezone.utc)
+
+
+class Telemetry(TelemetryCreate):
+    id: str
+    createdAt: datetime
+
+
+class TelemetryPage(BaseModel):
+    items: list[Telemetry]
+    total: int
+    page: int
+    page_size: int
