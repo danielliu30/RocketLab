@@ -11,6 +11,10 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 
 def _label(path: str) -> str:
+    # Check the literal subroute before the :id prefix — /telemetry/batch
+    # is its own endpoint, not a telemetry id.
+    if path == "/telemetry/batch":
+        return path
     return "/telemetry/:id" if path.startswith("/telemetry/") else path
 
 

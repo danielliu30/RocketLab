@@ -16,6 +16,21 @@ async def test_metrics_counts_requests_by_route_and_status(client):
     assert body["uptime_s"] >= 0
 
 
+async def test_batch_route_labeled_separately(client):
+    csv_text = (
+        "satelliteId,timestamp,altitude,velocity,status\n"
+        "SAT-MET,2026-12-30T00:00:00Z,500,7.5,healthy\n"
+    )
+    before = (await client.get("/metrics")).json()["requests_by_route"]
+    await client.post(
+        "/telemetry/batch", content=csv_text, headers={"Content-Type": "text/csv"}
+    )
+    after = (await client.get("/metrics")).json()["requests_by_route"]
+    assert after["/telemetry/batch"] == before.get("/telemetry/batch", 0) + 1
+    # Regression: the :id prefix rule used to swallow /telemetry/batch.
+    assert after.get("/telemetry/:id", 0) == before.get("/telemetry/:id", 0)
+
+
 async def test_metrics_gauges_reflect_state(client, app):
     await client.post("/telemetry", json=ENTRY)
     body = (await client.get("/metrics")).json()
