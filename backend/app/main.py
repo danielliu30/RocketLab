@@ -12,6 +12,7 @@ from app.api.routes import health, telemetry
 from app.config import Settings, get_settings
 from app.core.errors import ApiError, api_error_handler
 from app.core.middleware.concurrency import ConcurrencyMiddleware
+from app.core.middleware.metrics import MetricsMiddleware, MetricsRegistry
 from app.core.middleware.rate_limit import RateLimitMiddleware
 from app.core.middleware.timeout import TimeoutMiddleware
 from app.db.connection import close_connection, open_connection
@@ -54,6 +55,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await close_connection(conn)
 
     app = FastAPI(title="RocketLab Telemetry API", lifespan=lifespan)
+    app.state.metrics = MetricsRegistry()
 
     # Added innermost-first: last added is outermost at runtime.
     app.add_middleware(TimeoutMiddleware, timeout_s=settings.request_timeout_s)
@@ -74,6 +76,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(MetricsMiddleware, registry=app.state.metrics)
 
     app.add_exception_handler(ApiError, api_error_handler)
     app.include_router(health.router)
