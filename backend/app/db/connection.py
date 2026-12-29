@@ -1,8 +1,9 @@
-"""Single shared aiosqlite connection with WAL + busy_timeout.
+"""aiosqlite connections with WAL + busy_timeout.
 
 One writer is all SQLite allows; writes are additionally serialized by the
 repository's asyncio.Lock so concurrent tasks queue instead of surfacing
-SQLITE_BUSY. WAL keeps readers off the writer's path.
+SQLITE_BUSY. The app opens this twice — one writer connection plus one
+reader — so WAL readers hold snapshots off the writer's path entirely.
 """
 
 import os

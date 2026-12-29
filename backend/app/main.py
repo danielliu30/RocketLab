@@ -37,7 +37,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         conn = await open_connection(settings.db_path)
-        repo = TelemetryRepository(conn)
+        # Reads get their own connection so WAL readers never queue behind a
+        # write transaction — a shared ":memory:" database can't be opened
+        # twice, so that case keeps the single connection.
+        read_conn = (
+            conn
+            if settings.db_path == ":memory:"
+            else await open_connection(settings.db_path)
+        )
+        repo = TelemetryRepository(conn, read_conn)
         if settings.seed:
             async with repo.write_lock:
                 await seed(conn)
@@ -59,6 +67,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except asyncio.CancelledError:
             pass
         await close_connection(conn)
+        if read_conn is not conn:
+            await close_connection(read_conn)
 
     app = FastAPI(title="RocketLab Telemetry API", lifespan=lifespan)
     app.state.metrics = MetricsRegistry()
