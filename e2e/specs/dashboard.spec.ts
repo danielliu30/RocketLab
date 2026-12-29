@@ -29,26 +29,43 @@ test.beforeEach(async ({ page, request }) => {
   await expect(page.getByText('ROCKETLAB')).toBeVisible();
 });
 
+// Restore calls must not silently fail: the write rate limiter answers 429
+// under burst, and a dropped restore leaks a row that the next run's snapshot
+// then preserves as "pre-existing". Retry 429/5xx honoring Retry-After.
+async function sendWithRetry(
+  res: () => Promise<{ status(): number; headers(): Record<string, string> }>,
+) {
+  for (let i = 0; i < 6; i++) {
+    const r = await res();
+    if (r.status() !== 429 && r.status() < 500) return;
+    const secs = Number(r.headers()['retry-after'] ?? '1');
+    await new Promise((resolve) => setTimeout(resolve, Math.max(1, secs) * 1000));
+  }
+  throw new Error('restore call still failing after retries');
+}
+
 test.afterEach(async ({ request }) => {
   const now = await allRows(request);
   const before = new Set(snapshot.map(key));
   for (const row of now) {
     if (!before.has(key(row))) {
-      await request.delete(`${API}/telemetry/${row.id}`);
+      await sendWithRetry(() => request.delete(`${API}/telemetry/${row.id}`));
     }
   }
   const remaining = new Set(now.filter((r) => before.has(key(r))).map(key));
   for (const row of snapshot) {
     if (!remaining.has(key(row))) {
-      await request.post(`${API}/telemetry`, {
-        data: {
-          satelliteId: row.satelliteId,
-          timestamp: row.timestamp,
-          altitude: row.altitude,
-          velocity: row.velocity,
-          status: row.status,
-        },
-      });
+      await sendWithRetry(() =>
+        request.post(`${API}/telemetry`, {
+          data: {
+            satelliteId: row.satelliteId,
+            timestamp: row.timestamp,
+            altitude: row.altitude,
+            velocity: row.velocity,
+            status: row.status,
+          },
+        }),
+      );
     }
   }
 });
@@ -77,6 +94,10 @@ test('adds a telemetry entry via the form', async ({ page }) => {
 });
 
 test('deletes a telemetry entry', async ({ page }) => {
+  // Filter to SAT-001 first: the table sorts newest-first, so deleting the
+  // unfiltered first row could hit a leftover test row — which afterEach
+  // would then restore forever (it was in the snapshot).
+  await page.getByTestId('filter-satellite').fill('SAT-001');
   const row = page.getByText('SAT-001').first();
   await expect(row).toBeVisible();
   const deleteButtons = page.locator('[data-testid^="delete-"]');
