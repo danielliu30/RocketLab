@@ -57,3 +57,25 @@ test('filters by satellite ID search', async ({ page }) => {
   await expect(page.getByText('SAT-001')).toHaveCount(0);
 });
 
+
+test('paginates to the next page', async ({ page, request }) => {
+  // Push the total past one page (UI page size is 10). Unique timestamps
+  // keep the seeding idempotent across reruns via natural-key dedup.
+  for (let i = 0; i < 11; i++) {
+    const res = await request.post('http://localhost:8000/telemetry', {
+      data: {
+        satelliteId: 'SAT-PAGE',
+        timestamp: `2026-12-28T${10 + i}:00:00Z`,
+        altitude: 500 + i,
+        velocity: 7.5,
+        status: 'healthy',
+      },
+    });
+    expect([200, 201]).toContain(res.status());
+  }
+  await page.reload();
+  await page.getByTestId('page-next').click();
+  await expect(page.getByText('PAGE 2 OF')).toBeVisible();
+  await page.getByTestId('page-prev').click();
+  await expect(page.getByText('PAGE 1 OF')).toBeVisible();
+});
