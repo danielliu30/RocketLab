@@ -1,0 +1,84 @@
+"""App factory: wires settings -> DB -> repo -> service -> relay, middleware
+outermost-first: CORS -> rate limit -> concurrency -> timeout -> routes."""
+
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.routes import health, telemetry
+from app.config import Settings, get_settings
+from app.core.errors import ApiError, api_error_handler
+from app.core.middleware.concurrency import ConcurrencyMiddleware
+from app.core.middleware.rate_limit import RateLimitMiddleware
+from app.core.middleware.timeout import TimeoutMiddleware
+from app.db.connection import close_connection, open_connection
+from app.db.seed import seed
+from app.telemetry.cache import ReadCache
+from app.telemetry.outbox import OutboxRelay
+from app.telemetry.repository import TelemetryRepository
+from app.telemetry.service import TelemetryService
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        conn = await open_connection(settings.db_path)
+        repo = TelemetryRepository(conn)
+        if settings.seed:
+            async with repo.write_lock:
+                await seed(conn)
+                await conn.commit()
+        relay = OutboxRelay(repo, settings)
+        relay_task = await relay.start()
+
+        app.state.settings = settings
+        app.state.repo = repo
+        app.state.service = TelemetryService(repo, ReadCache())
+        app.state.relay = relay
+
+        yield
+
+        await relay.stop()
+        relay_task.cancel()
+        try:
+            await relay_task
+        except asyncio.CancelledError:
+            pass
+        await close_connection(conn)
+
+    app = FastAPI(title="RocketLab Telemetry API", lifespan=lifespan)
+
+    # Added innermost-first: last added is outermost at runtime.
+    app.add_middleware(TimeoutMiddleware, timeout_s=settings.request_timeout_s)
+    app.add_middleware(
+        ConcurrencyMiddleware,
+        max_in_flight=settings.max_in_flight,
+        overload_wait_s=settings.overload_wait_s,
+        max_body_bytes=settings.max_body_bytes,
+    )
+    app.add_middleware(
+        RateLimitMiddleware,
+        rate_per_sec=settings.rate_limit_per_sec,
+        burst=settings.rate_limit_burst,
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(settings.cors_origins),
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    app.add_exception_handler(ApiError, api_error_handler)
+    app.include_router(health.router)
+    app.include_router(telemetry.router)
+    return app
+
+
+app = create_app()
