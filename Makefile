@@ -7,7 +7,7 @@ PIP := $(VENV)/bin/pip
 PYTEST := $(VENV)/bin/pytest
 UVICORN := $(VENV)/bin/uvicorn
 
-.PHONY: setup dev-api dev-web test test-backend test-frontend smoke e2e test-all docker-up docker-down clean
+.PHONY: setup dev-api dev-web test test-backend test-frontend smoke e2e test-all docker-up docker-down clean contract
 
 setup: $(VENV)/bin/activate
 	cd frontend && npm ci
@@ -37,6 +37,10 @@ e2e:
 	cd e2e && npm ci && npx playwright install chromium && npx playwright test
 
 test-all: test smoke
+
+# Deliberate API contract change: regenerates backend/openapi.json.
+contract: $(VENV)/bin/activate
+	cd backend && UPDATE_CONTRACT=1 ../$(PYTEST) -q tests/test_contract.py
 
 docker-up:
 	docker compose up -d --build
