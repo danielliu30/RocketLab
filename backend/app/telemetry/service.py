@@ -43,14 +43,36 @@ class TelemetryService:
             "created_at": _now(),
         }
         event = finalize_event(build_event("telemetry.created", row))
-        created = await self._repo.insert(row, event)
+        created, effective = await self._repo.insert(row, event)
         if not created:
-            existing = await self._repo.get_by_natural_key(
-                row["satellite_id"], row["timestamp"]
-            )
-            return _to_model(existing), False
+            return _to_model(effective), False
         self._cache.invalidate()
         return _to_model({**row}), True
+
+    async def create_many(
+        self, payloads: list[TelemetryCreate]
+    ) -> list[tuple[Telemetry, bool]]:
+        """Atomic batch: all rows + outbox events in one transaction.
+        Per-payload (entry, created) in input order; dups replay."""
+        rows = []
+        events = []
+        for payload in payloads:
+            row = {
+                "id": uuid.uuid4().hex,
+                "satellite_id": payload.satelliteId,
+                "timestamp": payload.timestamp.isoformat(),
+                "altitude": payload.altitude,
+                "velocity": payload.velocity,
+                "status": payload.status,
+                "created_at": _now(),
+            }
+            rows.append(row)
+            events.append(finalize_event(build_event("telemetry.created", row)))
+        results = await self._repo.insert_many(rows, events)
+        out = [(_to_model(effective), created) for created, effective in results]
+        if any(created for created, _ in results):
+            self._cache.invalidate()
+        return out
 
     async def get(self, telemetry_id: str) -> Telemetry | None:
         row = await self._repo.get(telemetry_id)

@@ -93,7 +93,7 @@ checks green with a linear history (no force-push, no deletes).
 |---|---|---|
 | GET | `/telemetry` | `?satelliteId&status&sort&page&page_size` → `{items,total,page,page_size}`; `ETag`/`304` |
 | POST | `/telemetry` | 201 created; 200 + `X-Idempotent-Replay` on natural-key duplicate; 409 while a same-key request is still in flight |
-| POST | `/telemetry/batch` | `text/csv` body (header `satelliteId,timestamp,altitude,velocity,status`) → `{items,created,replayed}`; any malformed row 422s naming the line; ≤500 rows |
+| POST | `/telemetry/batch` | `text/csv` body (header `satelliteId,timestamp,altitude,velocity,status`) → `{items,created,replayed}`; any malformed row 422s naming the line; ≤500 rows; one transaction — all-or-nothing |
 | GET | `/telemetry/{id}` | 200 / 404 |
 | DELETE | `/telemetry/{id}` | 204 / 404 |
 | GET | `/healthz` | liveness; exempt from rate limiting and metrics |

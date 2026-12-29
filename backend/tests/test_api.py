@@ -197,6 +197,34 @@ async def test_batch_empty_rejected(client):
     assert resp.status_code == 422
 
 
+async def test_batch_insert_is_atomic(client, app):
+    # A mid-batch insert failure must roll the whole file back — direct repo
+    # call with a CHECK-violating middle row (routes validate before this).
+    import sqlite3
+
+    import pytest
+
+    repo = app.state.repo
+    base = {
+        "satellite_id": "SAT-ATOMIC",
+        "timestamp": "2026-12-30T00:00:00+00:00",
+        "altitude": 500.0,
+        "velocity": 7.5,
+        "status": "healthy",
+        "created_at": "2026-12-30T00:00:00+00:00",
+    }
+    rows = [
+        {**base, "id": "atomic-1"},
+        {**base, "id": "atomic-2", "satellite_id": "SAT-BROKEN", "altitude": -1.0},
+        {**base, "id": "atomic-3", "satellite_id": "SAT-AFTER"},
+    ]
+    with pytest.raises(sqlite3.IntegrityError):
+        await repo.insert_many(rows, [None, None, None])
+    # Nothing committed — not even the valid rows around the bad one.
+    assert await repo.get_by_natural_key("SAT-ATOMIC", base["timestamp"]) is None
+    assert await repo.get_by_natural_key("SAT-AFTER", base["timestamp"]) is None
+
+
 async def test_batch_wrong_content_type_rejected(client):
     resp = await client.post("/telemetry/batch", json={"items": []})
     assert resp.status_code == 422

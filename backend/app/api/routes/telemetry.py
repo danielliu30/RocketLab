@@ -100,16 +100,14 @@ async def create_telemetry_batch(
     # CSV-only for now — a single body format keeps one parsing path; other
     # formats can extend via content negotiation later.
     items = parse_csv(body)
-    # Rows serialize through the same create() path as single POSTs, so dedup,
-    # outbox events, and cache invalidation behave identically per row.
-    results = []
-    created = 0
-    for payload in items:
-        entry, was_created = await service.create(payload)
-        results.append(entry)
-        created += int(was_created)
+    # One transaction for the whole file — dedup, outbox events, and cache
+    # invalidation match single POSTs, but a mid-batch failure commits nothing.
+    results = await service.create_many(items)
+    created = sum(1 for _, was_created in results if was_created)
     return TelemetryBatchResult(
-        items=results, created=created, replayed=len(results) - created
+        items=[entry for entry, _ in results],
+        created=created,
+        replayed=len(results) - created,
     )
 
 

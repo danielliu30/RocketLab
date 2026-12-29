@@ -113,15 +113,20 @@ class TelemetryRepository:
 
     # ---- telemetry writes (row + outbox event in one transaction) --------
 
-    async def insert(self, row: dict, event: dict | None) -> bool:
-        """Insert a telemetry row; True if created, False if natural-key dup."""
+    async def insert(self, row: dict, event: dict | None) -> tuple[bool, object]:
+        """Insert a telemetry row. Returns (created, effective row) — on a
+        natural-key dup the effective row is the existing one, read inside the
+        same transaction so a concurrent delete can't slip between."""
         async with self.write_lock:
             await self._conn.execute("BEGIN IMMEDIATE")
             try:
                 cur = await self._conn.execute(
-                    "INSERT OR IGNORE INTO telemetry"
+                    # ON CONFLICT tolerates ONLY the natural-key dup — CHECK /
+                    # NOT NULL violations must raise, not silently "replay".
+                    "INSERT INTO telemetry"
                     " (id, satellite_id, timestamp, altitude, velocity, status, created_at)"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    " VALUES (?, ?, ?, ?, ?, ?, ?)"
+                    " ON CONFLICT(satellite_id, timestamp) DO NOTHING",
                     (
                         row["id"],
                         row["satellite_id"],
@@ -133,10 +138,62 @@ class TelemetryRepository:
                     ),
                 )
                 created = cur.rowcount == 1
-                if created and event is not None:
-                    await self._insert_event(event)
+                if created:
+                    if event is not None:
+                        await self._insert_event(event)
+                    effective: object = row
+                else:
+                    dup = await self._conn.execute(
+                        "SELECT * FROM telemetry WHERE satellite_id = ? AND timestamp = ?",
+                        (row["satellite_id"], row["timestamp"]),
+                    )
+                    effective = await dup.fetchone()
                 await self._conn.commit()
-                return created
+                return created, effective
+            except BaseException:
+                await self._conn.rollback()
+                raise
+
+    async def insert_many(
+        self, rows: list[dict], events: list[dict | None]
+    ) -> list[tuple[bool, object]]:
+        """Insert many telemetry rows in ONE transaction — the batch is
+        all-or-nothing. Per-row (created, effective row) like insert()."""
+        async with self.write_lock:
+            await self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                results: list[tuple[bool, object]] = []
+                for row, event in zip(rows, events, strict=True):
+                    cur = await self._conn.execute(
+                        # Same conflict-only semantics as insert() above.
+                        "INSERT INTO telemetry"
+                        " (id, satellite_id, timestamp, altitude, velocity, status, created_at)"
+                        " VALUES (?, ?, ?, ?, ?, ?, ?)"
+                        " ON CONFLICT(satellite_id, timestamp) DO NOTHING",
+                        (
+                            row["id"],
+                            row["satellite_id"],
+                            row["timestamp"],
+                            row["altitude"],
+                            row["velocity"],
+                            row["status"],
+                            row["created_at"],
+                        ),
+                    )
+                    created = cur.rowcount == 1
+                    if created:
+                        if event is not None:
+                            await self._insert_event(event)
+                        effective: object = row
+                    else:
+                        dup = await self._conn.execute(
+                            "SELECT * FROM telemetry WHERE satellite_id = ? AND timestamp = ?",
+                            (row["satellite_id"], row["timestamp"]),
+                        )
+                        effective = await dup.fetchone()
+                    results.append((created, effective))
+                await self._conn.commit()
+                return results
             except BaseException:
                 await self._conn.rollback()
                 raise
