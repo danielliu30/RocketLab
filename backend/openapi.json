@@ -68,6 +68,32 @@
         "title": "Telemetry",
         "type": "object"
       },
+      "TelemetryBatchResult": {
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Telemetry"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "replayed": {
+            "title": "Replayed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "created",
+          "replayed"
+        ],
+        "title": "TelemetryBatchResult",
+        "type": "object"
+      },
       "TelemetryCreate": {
         "properties": {
           "altitude": {
@@ -363,6 +389,45 @@
           }
         },
         "summary": "Create Telemetry"
+      }
+    },
+    "/telemetry/batch": {
+      "post": {
+        "operationId": "create_telemetry_batch_telemetry_batch_post",
+        "requestBody": {
+          "content": {
+            "text/csv": {
+              "schema": {
+                "title": "Body",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelemetryBatchResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Telemetry Batch"
       }
     },
     "/telemetry/{telemetry_id}": {

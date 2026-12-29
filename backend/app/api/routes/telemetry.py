@@ -5,11 +5,18 @@ real contract and FastAPI validates what we serialize."""
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Body, Depends, Query, Request, Response
 
 from app.api.deps import get_repo, get_service, get_settings
 from app.core.errors import ApiError
-from app.telemetry.models import Status, Telemetry, TelemetryCreate, TelemetryPage
+from app.telemetry.batch import parse_csv
+from app.telemetry.models import (
+    Status,
+    Telemetry,
+    TelemetryBatchResult,
+    TelemetryCreate,
+    TelemetryPage,
+)
 
 router = APIRouter()
 
@@ -84,6 +91,26 @@ async def create_telemetry(
     if claimed:
         await repo.put_idempotency(key, response.status_code, entry.model_dump_json())
     return entry
+
+
+@router.post("/telemetry/batch", response_model=TelemetryBatchResult)
+async def create_telemetry_batch(
+    body: str = Body(media_type="text/csv"), service=Depends(get_service)
+):
+    # CSV-only for now — a single body format keeps one parsing path; other
+    # formats can extend via content negotiation later.
+    items = parse_csv(body)
+    # Rows serialize through the same create() path as single POSTs, so dedup,
+    # outbox events, and cache invalidation behave identically per row.
+    results = []
+    created = 0
+    for payload in items:
+        entry, was_created = await service.create(payload)
+        results.append(entry)
+        created += int(was_created)
+    return TelemetryBatchResult(
+        items=results, created=created, replayed=len(results) - created
+    )
 
 
 @router.get("/telemetry/{telemetry_id}", response_model=Telemetry)

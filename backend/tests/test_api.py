@@ -133,3 +133,70 @@ async def test_etag_304(client):
     await client.post("/telemetry", json=ENTRY)
     resp3 = await client.get("/telemetry", headers={"If-None-Match": etag})
     assert resp3.status_code == 200
+
+
+CSV_HEADER = "satelliteId,timestamp,altitude,velocity,status\n"
+CSV_TYPE = {"content-type": "text/csv"}
+
+
+def _csv(*rows: tuple) -> str:
+    return CSV_HEADER + "\n".join(",".join(str(c) for c in r) for r in rows) + "\n"
+
+
+async def test_batch_create(client):
+    csv_text = _csv(
+        ("SAT-B1", "2026-12-28T10:00:00Z", 500.0, 7.5, "healthy"),
+        ("SAT-B2", "2026-12-28T10:05:00Z", 480.0, 7.4, "degraded"),
+    )
+    resp = await client.post("/telemetry/batch", content=csv_text, headers=CSV_TYPE)
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["created"] == 2 and body["replayed"] == 0
+    ids = {row["id"] for row in body["items"]}
+    assert len(ids) == 2
+    for row_id in ids:
+        assert (await client.get(f"/telemetry/{row_id}")).status_code == 200
+
+
+async def test_batch_dedup_replays(client):
+    # One new row + one natural-key dup of an existing row -> replayed, not dup.
+    await client.post("/telemetry", json=ENTRY)
+    csv_text = _csv(
+        (ENTRY["satelliteId"], ENTRY["timestamp"], 500.0, 7.5, "healthy"),
+        ("SAT-B3", "2026-12-28T11:05:00Z", 520.0, 7.6, "critical"),
+    )
+    resp = await client.post("/telemetry/batch", content=csv_text, headers=CSV_TYPE)
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["created"] == 1 and body["replayed"] == 1
+    total = (await client.get("/telemetry?satelliteId=SAT-T1")).json()["total"]
+    assert total == 1  # dup didn't create a second row
+
+
+async def test_batch_bad_row_names_line_number(client):
+    csv_text = _csv(
+        ("SAT-B1", "2026-12-28T12:00:00Z", 500.0, 7.5, "healthy"),
+        ("SAT-B2", "2026-12-28T12:05:00Z", -5, 7.5, "healthy"),
+    )
+    resp = await client.post("/telemetry/batch", content=csv_text, headers=CSV_TYPE)
+    assert resp.status_code == 422
+    assert "row 3" in resp.json()["detail"]
+    assert (await client.get("/telemetry?satelliteId=SAT-B1")).json()["total"] == 0
+
+
+async def test_batch_missing_header_rejected(client):
+    resp = await client.post(
+        "/telemetry/batch", content="a,b,c\n1,2,3\n", headers=CSV_TYPE
+    )
+    assert resp.status_code == 422
+    assert "header" in resp.json()["detail"]
+
+
+async def test_batch_empty_rejected(client):
+    resp = await client.post("/telemetry/batch", content=CSV_HEADER, headers=CSV_TYPE)
+    assert resp.status_code == 422
+
+
+async def test_batch_wrong_content_type_rejected(client):
+    resp = await client.post("/telemetry/batch", json={"items": []})
+    assert resp.status_code == 422

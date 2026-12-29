@@ -35,6 +35,12 @@ class Telemetry(TelemetryCreate):
     createdAt: datetime
 
 
+class TelemetryBatchResult(BaseModel):
+    items: list[Telemetry]
+    created: int
+    replayed: int
+
+
 class TelemetryPage(BaseModel):
     items: list[Telemetry]
     total: int
