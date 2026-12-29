@@ -46,6 +46,15 @@ async def test_list_and_filters(client):
                             params={"satelliteId": "SAT-A", "status": "healthy"})
     assert resp.json()["total"] == 1
 
+    # The filter is a substring search: a partial id matches both satellites.
+    resp = await client.get("/telemetry", params={"satelliteId": "SAT-"})
+    assert resp.json()["total"] == 3
+    resp = await client.get("/telemetry", params={"satelliteId": "SAT-B"})
+    assert resp.json()["total"] == 1
+    # LIKE wildcards in user input are escaped, not treated as patterns.
+    resp = await client.get("/telemetry", params={"satelliteId": "%"})
+    assert resp.json()["total"] == 0
+
 
 async def test_pagination(client):
     for i in range(7):

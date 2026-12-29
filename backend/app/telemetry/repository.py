@@ -13,6 +13,11 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _escape_like(value: str) -> str:
+    """Escape LIKE wildcards so user input can't inject % or _ patterns."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 class TelemetryRepository:
     def __init__(self, conn: aiosqlite.Connection) -> None:
         self._conn = conn
@@ -44,8 +49,9 @@ class TelemetryRepository:
     ) -> tuple[list[sqlite3.Row], int]:
         where, params = [], []
         if satellite_id:
-            where.append("satellite_id = ?")
-            params.append(satellite_id)
+            # Substring search (the UI exposes a free-text box), not exact match.
+            where.append("satellite_id LIKE ? ESCAPE '\\'")
+            params.append(f"%{_escape_like(satellite_id)}%")
         if status:
             where.append("status = ?")
             params.append(status)
