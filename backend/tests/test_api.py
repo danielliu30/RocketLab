@@ -1,5 +1,7 @@
 """CRUD happy paths, filters, pagination, healthz."""
 
+import asyncio
+
 from tests.conftest import ENTRY
 
 
@@ -59,6 +61,19 @@ async def test_pagination(client):
     # Pages are disjoint.
     ids = {i["id"] for p in (page1, page2, page3) for i in p["items"]}
     assert len(ids) == 7
+
+
+async def test_list_page_reads_one_snapshot(app, client):
+    """COUNT + SELECT run under the write lock, so a committed write can't
+    interleave between them and tear total from items."""
+    await client.post("/telemetry", json=ENTRY)
+    repo = app.state.repo
+    async with repo.write_lock:
+        task = asyncio.create_task(repo.list_page(None, None, 1, 20))
+        await asyncio.sleep(0.05)
+        assert not task.done()  # queued behind the held write lock
+    rows, total = await task
+    assert total == 1 and len(rows) == 1
 
 
 async def test_delete(seeded_client):

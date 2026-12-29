@@ -51,17 +51,21 @@ class TelemetryRepository:
             params.append(status)
         clause = f"WHERE {' AND '.join(where)}" if where else ""
 
-        cur = await self._conn.execute(
-            f"SELECT COUNT(*) AS n FROM telemetry {clause}", params
-        )
-        total = (await cur.fetchone())["n"]
+        # Every write funnels through write_lock, so holding it here keeps the
+        # COUNT and the page SELECT on one snapshot — a commit can't slip in
+        # between the two statements and tear total from items.
+        async with self.write_lock:
+            cur = await self._conn.execute(
+                f"SELECT COUNT(*) AS n FROM telemetry {clause}", params
+            )
+            total = (await cur.fetchone())["n"]
 
-        cur = await self._conn.execute(
-            f"SELECT * FROM telemetry {clause}"
-            " ORDER BY timestamp DESC, id LIMIT ? OFFSET ?",
-            (*params, page_size, (page - 1) * page_size),
-        )
-        return list(await cur.fetchall()), total
+            cur = await self._conn.execute(
+                f"SELECT * FROM telemetry {clause}"
+                " ORDER BY timestamp DESC, id LIMIT ? OFFSET ?",
+                (*params, page_size, (page - 1) * page_size),
+            )
+            return list(await cur.fetchall()), total
 
     async def stats(self) -> dict:
         """Gauge values for /metrics: table totals + outbox depth by state."""
