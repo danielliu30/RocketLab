@@ -82,6 +82,7 @@ test('deletes a telemetry entry', async ({ page }) => {
   const deleteButtons = page.locator('[data-testid^="delete-"]');
   const first = await deleteButtons.first().getAttribute('data-testid');
   const id = first!.replace('delete-', '');
+  page.on('dialog', (d) => d.accept());
   await deleteButtons.first().click();
   await expect(page.getByTestId(`delete-${id}`)).toHaveCount(0);
 });

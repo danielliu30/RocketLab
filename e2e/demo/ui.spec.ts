@@ -136,6 +136,10 @@ test('UI — TelemetryTable deletes a row', async ({ page, request }) => {
   await expect(row).toBeVisible();
   await row.scrollIntoViewIfNeeded();
   await beat(page, 800);
+  page.on('dialog', async (d) => {
+    await beat(page, 900);
+    await d.accept();
+  });
   await row.click();
   await expect(row).toHaveCount(0);
   await beat(page, 1200);

@@ -26,7 +26,17 @@ function Row({ item, onDelete }: { item: Telemetry; onDelete: (id: string) => vo
         <StatusBadge status={item.status} />
       </View>
       <Pressable
-        onPress={() => onDelete(item.id)}
+        onPress={() => {
+          // Web-only confirm guard — a stray click shouldn't drop a row.
+          // confirm is absent on native/jest, where the tap is deliberate anyway.
+          if (
+            typeof window !== 'undefined' &&
+            typeof window.confirm === 'function' &&
+            !window.confirm(`Delete telemetry entry for ${item.satelliteId}?`)
+          )
+            return;
+          onDelete(item.id);
+        }}
         style={styles.delete}
         accessibilityRole="button"
         accessibilityLabel={`Delete ${item.satelliteId} entry`}
