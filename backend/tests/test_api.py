@@ -80,6 +80,43 @@ async def test_sort_param_orders_server_side(client):
     assert bad.status_code == 422
 
 
+async def test_sort_by_satellite_and_status(client):
+    for i, (sat, st) in enumerate(
+        [("SAT-B", "healthy"), ("SAT-A", "critical"), ("SAT-C", "degraded")]
+    ):
+        await client.post(
+            "/telemetry",
+            json={
+                **ENTRY,
+                "satelliteId": sat,
+                "status": st,
+                "timestamp": f"2026-12-28T12:0{i}:00Z",
+            },
+        )
+
+    asc = (await client.get("/telemetry", params={"sort": "satelliteId"})).json()
+    assert [r["satelliteId"] for r in asc["items"]] == ["SAT-A", "SAT-B", "SAT-C"]
+    desc = (await client.get("/telemetry", params={"sort": "-satelliteId"})).json()
+    assert [r["satelliteId"] for r in desc["items"]] == ["SAT-C", "SAT-B", "SAT-A"]
+
+    # Plain column order: 'critical' < 'degraded' < 'healthy' alphabetically,
+    # which happens to surface the worst statuses first.
+    by_status = (await client.get("/telemetry", params={"sort": "status"})).json()
+    assert [r["status"] for r in by_status["items"]] == [
+        "critical",
+        "degraded",
+        "healthy",
+    ]
+
+    # New keys compose with the existing filters.
+    filt = (
+        await client.get(
+            "/telemetry", params={"sort": "satelliteId", "status": "healthy"}
+        )
+    ).json()
+    assert [r["satelliteId"] for r in filt["items"]] == ["SAT-B"]
+
+
 async def test_pagination(client):
     for i in range(7):
         await client.post(

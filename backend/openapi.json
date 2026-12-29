@@ -305,7 +305,11 @@
                 "-altitude",
                 "altitude",
                 "-velocity",
-                "velocity"
+                "velocity",
+                "-satelliteId",
+                "satelliteId",
+                "-status",
+                "status"
               ],
               "title": "Sort",
               "type": "string"

@@ -27,6 +27,10 @@ SORT_ORDERS = {
     "-altitude": "altitude DESC",
     "velocity": "velocity ASC",
     "-velocity": "velocity DESC",
+    "satelliteId": "satellite_id ASC",
+    "-satelliteId": "satellite_id DESC",
+    "status": "status ASC",
+    "-status": "status DESC",
 }
 DEFAULT_SORT = "-timestamp"
 
