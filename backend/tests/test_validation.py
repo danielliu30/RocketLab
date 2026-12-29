@@ -5,16 +5,19 @@ import pytest
 from tests.conftest import ENTRY
 
 
-@pytest.mark.parametrize("patch", [
-    {"timestamp": "not-a-date"},
-    {"timestamp": "2026-12-28T12:00:00"},      # naive, no timezone
-    {"altitude": 0},
-    {"altitude": -5},
-    {"velocity": 0},
-    {"velocity": -1},
-    {"status": "flying"},
-    {"satelliteId": ""},
-])
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"timestamp": "not-a-date"},
+        {"timestamp": "2026-12-28T12:00:00"},  # naive, no timezone
+        {"altitude": 0},
+        {"altitude": -5},
+        {"velocity": 0},
+        {"velocity": -1},
+        {"status": "flying"},
+        {"satelliteId": ""},
+    ],
+)
 async def test_invalid_body_422(client, patch):
     resp = await client.post("/telemetry", json={**ENTRY, **patch})
     assert resp.status_code == 422, resp.text

@@ -43,17 +43,21 @@ async def test_idempotency_key_replay(client):
 async def test_seed_row_dedup_across_timestamp_formats(tmp_path):
     """Seed rows store '+00:00'; a 'Z'-suffixed POST must still replay."""
     app = create_app(make_settings(tmp_path, seed=True))
-    async with app.router.lifespan_context(app), AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://test"
-    ) as c:
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c,
+    ):
         before = (await c.get("/telemetry")).json()["total"]
-        r = await c.post("/telemetry", json={
-            "satelliteId": "SAT-001",
-            "timestamp": "2026-12-27T08:15:00Z",
-            "altitude": 999.0,
-            "velocity": 9.9,
-            "status": "critical",
-        })
+        r = await c.post(
+            "/telemetry",
+            json={
+                "satelliteId": "SAT-001",
+                "timestamp": "2026-12-27T08:15:00Z",
+                "altitude": 999.0,
+                "velocity": 9.9,
+                "status": "critical",
+            },
+        )
         assert r.status_code == 200
         assert r.headers["x-idempotent-replay"] == "true"
         assert r.json()["id"] == "seed-001"
@@ -68,9 +72,9 @@ async def test_concurrent_same_key_requests_cannot_both_apply(client):
         {**ENTRY, "altitude": 500.0},
         {**ENTRY, "altitude": 999.0},
     ]
-    r1, r2 = await asyncio.gather(*(
-        client.post("/telemetry", json=b, headers=headers) for b in bodies
-    ))
+    r1, r2 = await asyncio.gather(
+        *(client.post("/telemetry", json=b, headers=headers) for b in bodies)
+    )
     statuses = sorted(r.status_code for r in (r1, r2))
     assert statuses == [201, 409]
     assert (await client.get("/telemetry")).json()["total"] == 1
@@ -79,6 +83,7 @@ async def test_concurrent_same_key_requests_cannot_both_apply(client):
 async def test_failed_claim_is_released_for_retry(app):
     """If the handler fails after claiming, the key must not stay stuck as
     in-flight — the client's retry gets to do the work."""
+
     async def fail(_body):
         raise RuntimeError("write blew up")
 
@@ -98,7 +103,8 @@ async def test_failed_claim_is_released_for_retry(app):
 
 async def test_different_keys_create_rows(client):
     for i in range(2):
-        await client.post("/telemetry", json=ENTRY,
-                          headers={"Idempotency-Key": f"k-{i}"})
+        await client.post(
+            "/telemetry", json=ENTRY, headers={"Idempotency-Key": f"k-{i}"}
+        )
     # Same body twice, distinct keys -> natural-key dedup still applies.
     assert (await client.get("/telemetry")).json()["total"] == 1

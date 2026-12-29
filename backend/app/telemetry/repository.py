@@ -123,8 +123,12 @@ class TelemetryRepository:
                     " (id, satellite_id, timestamp, altitude, velocity, status, created_at)"
                     " VALUES (?, ?, ?, ?, ?, ?, ?)",
                     (
-                        row["id"], row["satellite_id"], row["timestamp"],
-                        row["altitude"], row["velocity"], row["status"],
+                        row["id"],
+                        row["satellite_id"],
+                        row["timestamp"],
+                        row["altitude"],
+                        row["velocity"],
+                        row["status"],
                         row["created_at"],
                     ),
                 )
@@ -159,8 +163,11 @@ class TelemetryRepository:
             " (id, event_type, payload_json, created_at, next_attempt_at)"
             " VALUES (?, ?, ?, ?, ?)",
             (
-                event["id"], event["event_type"], event["payload_json"],
-                event["created_at"], event["next_attempt_at"],
+                event["id"],
+                event["event_type"],
+                event["payload_json"],
+                event["created_at"],
+                event["next_attempt_at"],
             ),
         )
 

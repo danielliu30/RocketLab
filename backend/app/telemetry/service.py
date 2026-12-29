@@ -57,9 +57,7 @@ class TelemetryService:
         return _to_model(row) if row else None
 
     async def delete(self, telemetry_id: str) -> bool:
-        event = finalize_event(
-            build_event("telemetry.deleted", {"id": telemetry_id})
-        )
+        event = finalize_event(build_event("telemetry.deleted", {"id": telemetry_id}))
         deleted = await self._repo.delete(telemetry_id, event)
         if deleted:
             self._cache.invalidate()

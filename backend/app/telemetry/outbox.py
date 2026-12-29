@@ -29,7 +29,9 @@ def build_event(event_type: str, row: dict) -> dict:
     return {
         "id": uuid.uuid4().hex,
         "event_type": event_type,
-        "payload_json": json.dumps({"event_id": None, "type": event_type, "telemetry": row}),
+        "payload_json": json.dumps(
+            {"event_id": None, "type": event_type, "telemetry": row}
+        ),
         "created_at": _now().isoformat(),
         "next_attempt_at": _now().isoformat(),
     }
@@ -54,9 +56,7 @@ class OutboxRelay:
         self._last_prune: float | None = None
 
     async def start(self) -> asyncio.Task:
-        self._client = httpx.AsyncClient(
-            timeout=self._settings.relay_webhook_timeout_s
-        )
+        self._client = httpx.AsyncClient(timeout=self._settings.relay_webhook_timeout_s)
         return asyncio.create_task(self._run(), name="outbox-relay")
 
     async def stop(self) -> None:
@@ -99,7 +99,7 @@ class OutboxRelay:
                 await self._repo.dead_letter(row["id"], attempts, str(exc))
                 log.warning("event %s dead-lettered: %s", row["id"], exc)
                 return
-            delay = self._settings.relay_backoff_base_s * (2 ** attempts)
+            delay = self._settings.relay_backoff_base_s * (2**attempts)
             delay += random.uniform(0, delay * 0.25)
             next_at = (_now() + timedelta(seconds=delay)).isoformat()
             await self._repo.reschedule(row["id"], attempts, next_at, str(exc))

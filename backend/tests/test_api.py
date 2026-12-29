@@ -27,10 +27,15 @@ async def test_list_and_filters(client):
     for i, (sat, st) in enumerate(
         [("SAT-A", "healthy"), ("SAT-A", "critical"), ("SAT-B", "healthy")]
     ):
-        await client.post("/telemetry", json={
-            **ENTRY, "satelliteId": sat, "status": st,
-            "timestamp": f"2026-12-28T12:0{i}:00Z",
-        })
+        await client.post(
+            "/telemetry",
+            json={
+                **ENTRY,
+                "satelliteId": sat,
+                "status": st,
+                "timestamp": f"2026-12-28T12:0{i}:00Z",
+            },
+        )
 
     resp = await client.get("/telemetry")
     assert resp.json()["total"] == 3
@@ -42,8 +47,9 @@ async def test_list_and_filters(client):
     assert resp.json()["total"] == 1
     assert resp.json()["items"][0]["status"] == "critical"
 
-    resp = await client.get("/telemetry",
-                            params={"satelliteId": "SAT-A", "status": "healthy"})
+    resp = await client.get(
+        "/telemetry", params={"satelliteId": "SAT-A", "status": "healthy"}
+    )
     assert resp.json()["total"] == 1
 
     # The filter is a substring search: a partial id matches both satellites.
@@ -58,10 +64,14 @@ async def test_list_and_filters(client):
 
 async def test_sort_param_orders_server_side(client):
     for i, alt in enumerate([300.0, 100.0, 200.0]):
-        await client.post("/telemetry", json={
-            **ENTRY, "altitude": alt,
-            "timestamp": f"2026-12-28T12:0{i}:00Z",
-        })
+        await client.post(
+            "/telemetry",
+            json={
+                **ENTRY,
+                "altitude": alt,
+                "timestamp": f"2026-12-28T12:0{i}:00Z",
+            },
+        )
 
     asc = (await client.get("/telemetry", params={"sort": "altitude"})).json()
     assert [r["altitude"] for r in asc["items"]] == [100.0, 200.0, 300.0]
@@ -74,9 +84,13 @@ async def test_sort_param_orders_server_side(client):
 
 async def test_pagination(client):
     for i in range(7):
-        await client.post("/telemetry", json={
-            **ENTRY, "timestamp": f"2026-12-28T12:{i:02d}:00Z",
-        })
+        await client.post(
+            "/telemetry",
+            json={
+                **ENTRY,
+                "timestamp": f"2026-12-28T12:{i:02d}:00Z",
+            },
+        )
     page1 = (await client.get("/telemetry", params={"page": 1, "page_size": 3})).json()
     page2 = (await client.get("/telemetry", params={"page": 2, "page_size": 3})).json()
     page3 = (await client.get("/telemetry", params={"page": 3, "page_size": 3})).json()

@@ -32,10 +32,16 @@ class _Bucket:
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
-    def __init__(self, app, rate_per_sec: float, burst: int,
-                 trusted_proxies: tuple[str, ...] = (),
-                 idle_ttl_s: float = 300.0, sweep_every_s: float = 60.0,
-                 clock=time.monotonic) -> None:
+    def __init__(
+        self,
+        app,
+        rate_per_sec: float,
+        burst: int,
+        trusted_proxies: tuple[str, ...] = (),
+        idle_ttl_s: float = 300.0,
+        sweep_every_s: float = 60.0,
+        clock=time.monotonic,
+    ) -> None:
         super().__init__(app)
         self._rate = rate_per_sec
         self._burst = float(burst)
@@ -54,7 +60,9 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         if now - self._last_sweep < self._sweep_every_s:
             return
         for table in (self._readers, self._writers):
-            for ip in [ip for ip, b in table.items() if now - b.last > self._idle_ttl_s]:
+            for ip in [
+                ip for ip, b in table.items() if now - b.last > self._idle_ttl_s
+            ]:
                 del table[ip]
         self._last_sweep = now
 

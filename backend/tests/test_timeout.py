@@ -16,9 +16,10 @@ async def test_slow_handler_504(tmp_path):
         await asyncio.sleep(1)
         return {}
 
-    async with app.router.lifespan_context(app), AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://test"
-    ) as c:
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c,
+    ):
         r = await c.get("/slow")
         assert r.status_code == 504
         assert "retry-after" in r.headers
@@ -27,8 +28,9 @@ async def test_slow_handler_504(tmp_path):
 async def test_fast_handler_unaffected(tmp_path):
     """Normal requests still pass under a tight timeout."""
     app = create_app(make_settings(tmp_path, request_timeout_s=2.0))
-    async with app.router.lifespan_context(app), AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://test"
-    ) as c:
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c,
+    ):
         assert (await c.get("/healthz")).status_code == 200
         assert (await c.get("/telemetry")).status_code == 200

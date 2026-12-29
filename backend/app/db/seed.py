@@ -1,7 +1,6 @@
 """Idempotent seed data: skipped satellites/timestamps collide against the
 natural-key unique constraint, so re-running is a no-op."""
 
-
 import aiosqlite
 
 SEED_ROWS = [

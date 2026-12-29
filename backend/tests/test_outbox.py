@@ -45,15 +45,16 @@ async def test_relay_delivers_to_webhook(tmp_path):
         received.append(await request.json())
         return {"ok": True}
 
-    settings = make_settings(tmp_path, webhook_url="http://sink/hook",
-                             relay_poll_s=0.02)
+    settings = make_settings(
+        tmp_path, webhook_url="http://sink/hook", relay_poll_s=0.02
+    )
     app = create_app(settings)
     async with app.router.lifespan_context(app):
         # Point the relay's real httpx client at the in-process sink.
-        app.state.relay._client = httpx.AsyncClient(
-            transport=ASGITransport(app=sink))
-        async with httpx.AsyncClient(transport=ASGITransport(app=app),
-                                     base_url="http://t") as c:
+        app.state.relay._client = httpx.AsyncClient(transport=ASGITransport(app=sink))
+        async with httpx.AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://t"
+        ) as c:
             await c.post("/telemetry", json=ENTRY)
         await app.state.relay.process_batch()
         assert len(received) == 1
@@ -74,27 +75,34 @@ async def test_relay_dead_letters_after_max_attempts(tmp_path):
     @sink.post("/hook")
     async def hook():
         from fastapi.responses import JSONResponse
+
         return JSONResponse({"nope": 1}, status_code=500)
 
-    settings = make_settings(tmp_path, webhook_url="http://sink/hook",
-                             relay_max_attempts=2, relay_backoff_base_s=0.001,
-                             relay_poll_s=0.02)
+    settings = make_settings(
+        tmp_path,
+        webhook_url="http://sink/hook",
+        relay_max_attempts=2,
+        relay_backoff_base_s=0.001,
+        relay_poll_s=0.02,
+    )
     app = create_app(settings)
     async with app.router.lifespan_context(app):
-        app.state.relay._client = httpx.AsyncClient(
-            transport=ASGITransport(app=sink))
-        async with httpx.AsyncClient(transport=ASGITransport(app=app),
-                                     base_url="http://t") as c:
+        app.state.relay._client = httpx.AsyncClient(transport=ASGITransport(app=sink))
+        async with httpx.AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://t"
+        ) as c:
             await c.post("/telemetry", json=ENTRY)
         repo = app.state.repo
-        await app.state.relay.process_batch()   # attempt 1 -> rescheduled
+        await app.state.relay.process_batch()  # attempt 1 -> rescheduled
         # Force next attempt due now.
         await repo._conn.execute(
-            "UPDATE outbox SET next_attempt_at = '2000-01-01T00:00:00Z'")
+            "UPDATE outbox SET next_attempt_at = '2000-01-01T00:00:00Z'"
+        )
         await repo._conn.commit()
-        await app.state.relay.process_batch()   # attempt 2 -> dead-letter
+        await app.state.relay.process_batch()  # attempt 2 -> dead-letter
         cur = await repo._conn.execute(
-            "SELECT attempts, last_error, next_attempt_at FROM outbox")
+            "SELECT attempts, last_error, next_attempt_at FROM outbox"
+        )
         row = await cur.fetchone()
         assert row["attempts"] == 2
         assert row["last_error"]
@@ -126,10 +134,11 @@ async def test_relay_prunes_on_interval_not_every_batch(tmp_path):
 async def test_unprocessed_events_survive_restart(tmp_path):
     settings = make_settings(tmp_path, webhook_url=None)
     app1 = create_app(settings)
-    async with app1.router.lifespan_context(app1), httpx.AsyncClient(
-        transport=ASGITransport(app=app1), base_url="http://t"
-    ) as c:
-            await c.post("/telemetry", json=ENTRY)
+    async with (
+        app1.router.lifespan_context(app1),
+        httpx.AsyncClient(transport=ASGITransport(app=app1), base_url="http://t") as c,
+    ):
+        await c.post("/telemetry", json=ENTRY)
     # New app instance on the same DB drains the pending event on boot.
     app2 = create_app(settings)
     async with app2.router.lifespan_context(app2):
@@ -138,12 +147,12 @@ async def test_unprocessed_events_survive_restart(tmp_path):
 
 
 async def test_processed_rows_pruned(tmp_path):
-    settings = make_settings(tmp_path, processed_ttl_s=0.0,
-                             relay_prune_interval_s=0.0)
+    settings = make_settings(tmp_path, processed_ttl_s=0.0, relay_prune_interval_s=0.0)
     app = create_app(settings)
     async with app.router.lifespan_context(app):
-        async with httpx.AsyncClient(transport=ASGITransport(app=app),
-                                     base_url="http://t") as c:
+        async with httpx.AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://t"
+        ) as c:
             await c.post("/telemetry", json=ENTRY)
-        await app.state.relay.process_batch()   # processes + prunes (ttl 0)
+        await app.state.relay.process_batch()  # processes + prunes (ttl 0)
         assert await _outbox_count(app.state.repo) == 0
