@@ -188,6 +188,9 @@ Change policy:
   and third as examples).
 - `id` is server-assigned (uuid4); `createdAt` is server time.
 - `timestamp` must be timezone-aware ISO 8601 (`Z` or `±hh:mm`); normalized to UTC.
+- `altitude`/`velocity` must be finite and `0 < n < 1e15` — `inf`/`NaN`/huge
+  values 422 rather than serialize back as invalid JSON.
+- `satelliteId` is 1–64 printable characters (control chars/NUL 422).
 - `page_size` is clamped to `max_page_size` (100) rather than rejected.
 - `satelliteId` filters as an escaped substring match (the UI exposes free-text
   search); `status` is exact.
