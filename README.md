@@ -14,27 +14,31 @@ filter, add, and delete entries.
 
 ```
 RocketLab/
-├── Makefile          # one entry point: setup, dev, test, smoke, e2e
+├── Makefile          # one entry point: setup, dev, test, smoke, e2e, load
 ├── docker-compose.yml
 ├── backend/
+│   ├── openapi.json         # frozen API contract (see "API contract")
 │   ├── app/
 │   │   ├── main.py            # app factory: lifespan + middleware wiring
 │   │   ├── config.py          # every tunable via env
-│   │   ├── api/routes/        # telemetry + healthz endpoints
+│   │   ├── api/routes/        # telemetry, healthz, metrics endpoints
 │   │   ├── core/              # errors, idempotency, middleware
 │   │   ├── db/                # connection, schema.sql, seed
 │   │   └── telemetry/         # models, repository, service, outbox, cache
-│   └── tests/                 # pytest: api, validation, dedup, concurrency, rate limit, outbox
+│   └── tests/                 # pytest per concern: api, validation, dedup,
+│                              # concurrency, rate limit, timeout, outbox,
+│                              # metrics, contract
 ├── frontend/
 │   └── src/
 │       ├── api/               # retrying fetch client + types
-│       ├── components/        # table, filters, form, badge, banner, spinner
+│       ├── components/        # table, filters, form, badge, banner, spinner, metrics panel
 │       ├── screens/           # DashboardScreen
-│       ├── state/             # useTelemetry hook
+│       ├── state/             # useTelemetry + useMetrics hooks
 │       ├── theme/             # mission-control design tokens
 │       └── utils/             # sort, validate, format
+├── docs/               # dashboard screenshot
 ├── e2e/                # Playwright specs
-└── scripts/smoke.sh    # curl CRUD round-trip
+└── scripts/            # smoke.sh (curl CRUD) + load.py (load driver)
 ```
 
 ## Quick start
@@ -74,7 +78,11 @@ make test-all       # test + smoke
 | POST | `/telemetry` | 201 created; 200 + `X-Idempotent-Replay` on natural-key duplicate |
 | GET | `/telemetry/{id}` | 200 / 404 |
 | DELETE | `/telemetry/{id}` | 204 / 404 |
-| GET | `/healthz` | liveness |
+| GET | `/healthz` | liveness; exempt from rate limiting and metrics |
+| GET | `/metrics` | JSON counters + gauges feeding the dashboard's live panel |
+
+Interactive API docs live at `/docs` (Swagger), `/redoc`, and the machine spec
+at `/openapi.json`.
 
 Body for POST:
 
@@ -149,6 +157,10 @@ Change policy:
   errors with exponential backoff + jitter and honors `Retry-After`.
 - **Caching** — versioned page cache on `GET /telemetry` invalidated on every
   write, plus `ETag`/`If-None-Match` → `304`.
+- **Metrics** — an outermost middleware counts requests by route and status
+  class (rejections included); `GET /metrics` joins them with telemetry/outbox
+  gauges, and the dashboard's LIVE METRICS panel polls it every 3s. Counters
+  are in-process and reset on restart.
 - **Persistence** — SQLite file at `backend/data/telemetry.db` (a compose
   volume in Docker); survives restarts.
 
