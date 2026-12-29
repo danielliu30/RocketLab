@@ -1,7 +1,7 @@
 # RocketLab — Satellite Telemetry Dashboard
 
 Take-home: a REST API for satellite telemetry plus a web dashboard to view,
-filter, add, and delete entries.
+filter, add, and delete entries. Component-by-component breakdown: [docs/DESIGN.md](docs/DESIGN.md).
 
 ![Dashboard](docs/dashboard.png)
 
