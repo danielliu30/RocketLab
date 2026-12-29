@@ -63,6 +63,29 @@ class TelemetryRepository:
         )
         return list(await cur.fetchall()), total
 
+    async def stats(self) -> dict:
+        """Gauge values for /metrics: table totals + outbox depth by state."""
+        cur = await self._conn.execute("SELECT COUNT(*) AS n FROM telemetry")
+        total = (await cur.fetchone())["n"]
+        cur = await self._conn.execute(
+            "SELECT"
+            " SUM(CASE WHEN processed_at IS NOT NULL THEN 1 ELSE 0 END) AS done,"
+            " SUM(CASE WHEN processed_at IS NULL AND next_attempt_at < '9999'"
+            "     THEN 1 ELSE 0 END) AS pending,"
+            " SUM(CASE WHEN processed_at IS NULL AND next_attempt_at >= '9999'"
+            "     THEN 1 ELSE 0 END) AS dead"
+            " FROM outbox"
+        )
+        row = await cur.fetchone()
+        return {
+            "telemetry_total": total,
+            "outbox": {
+                "pending": row["pending"] or 0,
+                "processed": row["done"] or 0,
+                "dead_lettered": row["dead"] or 0,
+            },
+        }
+
     # ---- telemetry writes (row + outbox event in one transaction) --------
 
     async def insert(self, row: dict, event: dict | None) -> bool:
