@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ErrorBanner } from '../components/ErrorBanner';
@@ -16,6 +16,8 @@ export function DashboardScreen() {
   const metrics = useMetrics();
   const { state, sorted } = tl;
   const [dismissed, setDismissed] = useState(false);
+  // A *new* error must surface even after the user dismissed the last one.
+  useEffect(() => { setDismissed(false); }, [state.error]);
   const maxPage = Math.max(1, Math.ceil(state.total / state.pageSize));
   const error = dismissed ? null : state.error;
 
