@@ -158,6 +158,38 @@ Worth trying for the error paths:
 - **503/504** — concurrency cap and per-request timeout; only reachable under
   sustained load (`make load`).
 
+### Try the dashboard
+
+How to reach each UI state on `http://localhost:8088`:
+
+- **Spinner** — it only appears when there's nothing to show: the first load,
+  or a fetch while the result set is empty. Slow way to see it: browser
+  devtools → Network → throttling. Fast way: filter to `SAT-NOTHING`, wait
+  for the empty state, then type one more character — the refetch shows the
+  spinner again. Refetches with rows on screen never show it (the table stays).
+- **Error banner** — `docker compose stop api`, reload, watch retries then the
+  banner; `docker compose start api` recovers it. Dismiss it, then trigger a
+  new error to see it come back.
+- **Submit error without losing the form** — stop the API, open `+ ADD
+  TELEMETRY ENTRY`, fill it, submit: the form stays open with your values and
+  shows the failure inline.
+- **Delete confirm** — the ✕ on a row asks "are you sure?" on web; cancel
+  keeps the row.
+- **Upload note** — `⇪ UPLOAD CSV` with `samples/telemetry-batch.csv` →
+  `3 CREATED · 0 REPLAYED`; a malformed CSV → `UPLOAD FAILED — line …`. The
+  note clears itself after ~10s or when you open the form.
+- **Form guards** — submit empty → per-field messages; use the unit
+  selectors (mi, m/s, mph get converted to km / km/s); the date picker and
+  `NOW` enter UTC directly.
+- **Debounce** — type fast in the satellite box and watch the Network tab:
+  one request, not one per keystroke.
+- **Page clamp** — with >10 rows, go to the last page and delete its only
+  row: the pager snaps back instead of showing an empty page.
+- **Metrics pause** — the LIVE METRICS panel polls every 3s; switch to
+  another tab and it stops polling while hidden.
+- **Chart** — bars follow the table: filter to `critical` or sort by
+  altitude and it recharts instantly.
+
 ## Load testing
 
 `make load` runs `scripts/load.py`: concurrent GET reads then POST writes,
