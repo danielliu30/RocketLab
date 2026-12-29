@@ -15,6 +15,8 @@ export function useMetrics(): Metrics | null {
   useEffect(() => {
     alive.current = true;
     const tick = async () => {
+      // Skip polls while the tab is hidden; document is absent off-web.
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       try {
         const data = await api.getMetrics();
         if (alive.current) setMetrics(data);
