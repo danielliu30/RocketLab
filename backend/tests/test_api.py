@@ -231,9 +231,10 @@ async def test_batch_trims_whitespace_and_skips_blanks(client):
 
 async def test_batch_over_max_rows_rejected_early(client):
     rows = "".join(
-        f"SAT-B{i},2026-12-28T10:{i % 60:02d}:00Z,500,7.5,healthy\n"
-        for i in range(600)
+        f"SAT-B{i},2026-12-28T10:{i % 60:02d}:00Z,500,7.5,healthy\n" for i in range(600)
     )
-    resp = await client.post("/telemetry/batch", content=CSV_HEADER + rows, headers=CSV_TYPE)
+    resp = await client.post(
+        "/telemetry/batch", content=CSV_HEADER + rows, headers=CSV_TYPE
+    )
     assert resp.status_code == 422
     assert "500" in resp.json()["detail"]
