@@ -1,0 +1,194 @@
+"""SQL access only. Every write runs inside BEGIN IMMEDIATE under an
+asyncio write lock, so the telemetry row and its outbox event commit in one
+transaction and concurrent writers queue instead of hitting SQLITE_BUSY."""
+
+import asyncio
+from datetime import datetime, timedelta, timezone
+
+import aiosqlite
+import sqlite3
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+class TelemetryRepository:
+    def __init__(self, conn: aiosqlite.Connection) -> None:
+        self._conn = conn
+        self.write_lock = asyncio.Lock()
+
+    # ---- telemetry reads -------------------------------------------------
+
+    async def get(self, telemetry_id: str) -> sqlite3.Row | None:
+        cur = await self._conn.execute(
+            "SELECT * FROM telemetry WHERE id = ?", (telemetry_id,)
+        )
+        return await cur.fetchone()
+
+    async def get_by_natural_key(
+        self, satellite_id: str, timestamp: str
+    ) -> sqlite3.Row | None:
+        cur = await self._conn.execute(
+            "SELECT * FROM telemetry WHERE satellite_id = ? AND timestamp = ?",
+            (satellite_id, timestamp),
+        )
+        return await cur.fetchone()
+
+    async def list_page(
+        self,
+        satellite_id: str | None,
+        status: str | None,
+        page: int,
+        page_size: int,
+    ) -> tuple[list[sqlite3.Row], int]:
+        where, params = [], []
+        if satellite_id:
+            where.append("satellite_id = ?")
+            params.append(satellite_id)
+        if status:
+            where.append("status = ?")
+            params.append(status)
+        clause = f"WHERE {' AND '.join(where)}" if where else ""
+
+        cur = await self._conn.execute(
+            f"SELECT COUNT(*) AS n FROM telemetry {clause}", params
+        )
+        total = (await cur.fetchone())["n"]
+
+        cur = await self._conn.execute(
+            f"SELECT * FROM telemetry {clause}"
+            " ORDER BY timestamp DESC, id LIMIT ? OFFSET ?",
+            (*params, page_size, (page - 1) * page_size),
+        )
+        return list(await cur.fetchall()), total
+
+    # ---- telemetry writes (row + outbox event in one transaction) --------
+
+    async def insert(self, row: dict, event: dict | None) -> bool:
+        """Insert a telemetry row; True if created, False if natural-key dup."""
+        async with self.write_lock:
+            await self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                cur = await self._conn.execute(
+                    "INSERT OR IGNORE INTO telemetry"
+                    " (id, satellite_id, timestamp, altitude, velocity, status, created_at)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        row["id"], row["satellite_id"], row["timestamp"],
+                        row["altitude"], row["velocity"], row["status"],
+                        row["created_at"],
+                    ),
+                )
+                created = cur.rowcount == 1
+                if created and event is not None:
+                    await self._insert_event(event)
+                await self._conn.commit()
+                return created
+            except BaseException:
+                await self._conn.rollback()
+                raise
+
+    async def delete(self, telemetry_id: str, event: dict | None) -> bool:
+        async with self.write_lock:
+            await self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                cur = await self._conn.execute(
+                    "DELETE FROM telemetry WHERE id = ?", (telemetry_id,)
+                )
+                deleted = cur.rowcount == 1
+                if deleted and event is not None:
+                    await self._insert_event(event)
+                await self._conn.commit()
+                return deleted
+            except BaseException:
+                await self._conn.rollback()
+                raise
+
+    async def _insert_event(self, event: dict) -> None:
+        await self._conn.execute(
+            "INSERT INTO outbox"
+            " (id, event_type, payload_json, created_at, next_attempt_at)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (
+                event["id"], event["event_type"], event["payload_json"],
+                event["created_at"], event["next_attempt_at"],
+            ),
+        )
+
+    # ---- idempotency keys ------------------------------------------------
+
+    async def get_idempotency(self, key: str) -> sqlite3.Row | None:
+        cur = await self._conn.execute(
+            "SELECT * FROM idempotency_keys WHERE key = ?", (key,)
+        )
+        return await cur.fetchone()
+
+    async def put_idempotency(
+        self, key: str, status_code: int, response_json: str
+    ) -> None:
+        async with self.write_lock:
+            await self._conn.execute(
+                "INSERT OR IGNORE INTO idempotency_keys"
+                " (key, response_json, status_code, created_at) VALUES (?, ?, ?, ?)",
+                (key, response_json, status_code, _now()),
+            )
+            await self._conn.commit()
+
+    async def prune_idempotency(self, ttl_s: float) -> None:
+        cutoff = (datetime.now(timezone.utc) - timedelta(seconds=ttl_s)).isoformat()
+        async with self.write_lock:
+            await self._conn.execute(
+                "DELETE FROM idempotency_keys WHERE created_at < ?", (cutoff,)
+            )
+            await self._conn.commit()
+
+    # ---- outbox relay ----------------------------------------------------
+
+    async def fetch_pending(self, limit: int) -> list[sqlite3.Row]:
+        cur = await self._conn.execute(
+            "SELECT * FROM outbox"
+            " WHERE processed_at IS NULL AND next_attempt_at <= ?"
+            " ORDER BY created_at LIMIT ?",
+            (_now(), limit),
+        )
+        return list(await cur.fetchall())
+
+    async def mark_processed(self, event_id: str) -> None:
+        async with self.write_lock:
+            await self._conn.execute(
+                "UPDATE outbox SET processed_at = ? WHERE id = ?",
+                (_now(), event_id),
+            )
+            await self._conn.commit()
+
+    async def reschedule(
+        self, event_id: str, attempts: int, next_attempt_at: str, error: str
+    ) -> None:
+        async with self.write_lock:
+            await self._conn.execute(
+                "UPDATE outbox SET attempts = ?, next_attempt_at = ?, last_error = ?"
+                " WHERE id = ?",
+                (attempts, next_attempt_at, error, event_id),
+            )
+            await self._conn.commit()
+
+    async def dead_letter(self, event_id: str, attempts: int, error: str) -> None:
+        """Stop retrying: push next_attempt_at far out and record the error."""
+        async with self.write_lock:
+            await self._conn.execute(
+                "UPDATE outbox SET attempts = ?, last_error = ?,"
+                " next_attempt_at = '9999-01-01T00:00:00+00:00' WHERE id = ?",
+                (attempts, error, event_id),
+            )
+            await self._conn.commit()
+
+    async def prune_processed(self, ttl_s: float) -> int:
+        cutoff = (datetime.now(timezone.utc) - timedelta(seconds=ttl_s)).isoformat()
+        async with self.write_lock:
+            cur = await self._conn.execute(
+                "DELETE FROM outbox WHERE processed_at IS NOT NULL AND processed_at < ?",
+                (cutoff,),
+            )
+            await self._conn.commit()
+            return cur.rowcount
