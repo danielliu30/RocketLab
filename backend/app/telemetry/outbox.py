@@ -36,7 +36,9 @@ def build_event(event_type: str, row: dict) -> dict:
 
 
 def finalize_event(event: dict) -> dict:
-    """Stamp the event id into the payload once it exists."""
+    """Stamp the event id into the payload once it exists — the envelope
+    carries `event_id` for consumer dedup, but the id is only known after
+    `build_event` mints it, hence this second pass."""
     payload = json.loads(event["payload_json"])
     payload["event_id"] = event["id"]
     event["payload_json"] = json.dumps(payload)

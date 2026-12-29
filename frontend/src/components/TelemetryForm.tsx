@@ -37,6 +37,8 @@ function Field({
       <TextInput
         style={[styles.input, error ? styles.inputError : null]}
         value={value}
+        // Numeric fields strip junk at the source; validateEntry is the
+        // backstop for what filtering lets through (e.g. a second '.').
         onChangeText={(text) => onChange(numeric ? text.replace(/[^0-9.]/g, '') : text)}
         placeholder={placeholder}
         placeholderTextColor={theme.colors.muted}

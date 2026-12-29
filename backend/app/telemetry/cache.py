@@ -34,5 +34,7 @@ class ReadCache:
         self._pages.clear()
 
     def etag_for(self, key: str) -> str:
+        # SHA-1 for a cache validator is fine — this is change detection, not
+        # security. Binding the version in means any mutation busts old ETags.
         digest = hashlib.sha1(f"{self._version}:{key}".encode()).hexdigest()[:16]
         return f'"{digest}"'
