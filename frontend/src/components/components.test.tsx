@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import type { Telemetry } from '../api/types';
+import type { Metrics, Telemetry } from '../api/types';
+import { MetricsPanel } from './MetricsPanel';
 import { Spinner } from './Spinner';
 import { StatusBadge } from './StatusBadge';
 import { TelemetryTable } from './TelemetryTable';
@@ -22,6 +23,28 @@ describe('Spinner', () => {
     render(<Spinner />);
     expect(screen.getByTestId('spinner')).toBeTruthy();
     expect(screen.getByText('Loading telemetry…')).toBeTruthy();
+  });
+});
+
+describe('MetricsPanel', () => {
+  const metrics: Metrics = {
+    uptime_s: 42.5, requests_total: 7, telemetry_total: 10,
+    requests_by_route: { '/telemetry': 7 },
+    requests_by_status: { '2xx': 6, '4xx': 1 },
+    outbox: { pending: 1, processed: 12, dead_lettered: 0 },
+  };
+
+  it('renders counters and gauges', () => {
+    render(<MetricsPanel metrics={metrics} />);
+    expect(screen.getByTestId('metrics-panel')).toBeTruthy();
+    expect(screen.getByText('42s')).toBeTruthy();
+    expect(screen.getByTestId('metric-requests')).toBeTruthy();
+    expect(screen.getByText('12')).toBeTruthy(); // delivered
+  });
+
+  it('renders nothing before the first snapshot', () => {
+    render(<MetricsPanel metrics={null} />);
+    expect(screen.queryByTestId('metrics-panel')).toBeNull();
   });
 });
 
