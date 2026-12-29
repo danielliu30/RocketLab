@@ -131,6 +131,19 @@ async def test_relay_prunes_on_interval_not_every_batch(tmp_path):
     assert prunes == 1
 
 
+async def test_relay_prunes_expired_idempotency_keys(tmp_path):
+    """The TTL on idempotency keys must actually fire — an unpruned table
+    grows forever and stale keys replay past their window."""
+    settings = make_settings(tmp_path, idempotency_ttl_s=0.0)
+    conn = await open_connection(settings.db_path)
+    repo = TelemetryRepository(conn)
+    relay = OutboxRelay(repo, settings)
+    await repo.claim_idempotency("stale-key")
+    await relay.process_batch()
+    assert await repo.get_idempotency("stale-key") is None
+    await close_connection(conn)
+
+
 async def test_unprocessed_events_survive_restart(tmp_path):
     settings = make_settings(tmp_path, webhook_url=None)
     app1 = create_app(settings)

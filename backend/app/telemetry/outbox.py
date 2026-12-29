@@ -86,6 +86,9 @@ class OutboxRelay:
             >= self._settings.relay_prune_interval_s
         ):
             await self._repo.prune_processed(self._settings.processed_ttl_s)
+            # Idempotency keys expire too — the table would grow forever and
+            # stale keys would replay far past their intended window.
+            await self._repo.prune_idempotency(self._settings.idempotency_ttl_s)
             self._last_prune = time.monotonic()
         return len(pending)
 
