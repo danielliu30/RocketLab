@@ -40,6 +40,9 @@ class Settings:
     relay_backoff_base_s: float = field(default_factory=lambda: _float("RELAY_BACKOFF_BASE_S", 1.0))
     relay_webhook_timeout_s: float = field(default_factory=lambda: _float("RELAY_WEBHOOK_TIMEOUT_S", 5.0))
     processed_ttl_s: float = field(default_factory=lambda: _float("PROCESSED_TTL_S", 24 * 3600))
+    # Prune is a locked DELETE — running it every poll adds write contention;
+    # once a minute is plenty for a 24h TTL.
+    relay_prune_interval_s: float = field(default_factory=lambda: _float("RELAY_PRUNE_INTERVAL_S", 60.0))
     idempotency_ttl_s: float = field(default_factory=lambda: _float("IDEMPOTENCY_TTL_S", 24 * 3600))
 
     # Proxy trust: only use X-Forwarded-For when the immediate peer is trusted.

@@ -6,7 +6,10 @@ from fastapi import FastAPI, Request
 from httpx import ASGITransport
 
 from tests.conftest import ENTRY, make_settings
+from app.db.connection import close_connection, open_connection
 from app.main import create_app
+from app.telemetry.outbox import OutboxRelay
+from app.telemetry.repository import TelemetryRepository
 
 
 async def _pending(repo):
@@ -99,6 +102,28 @@ async def test_relay_dead_letters_after_max_attempts(tmp_path):
         assert row["next_attempt_at"].startswith("9999")
 
 
+async def test_relay_prunes_on_interval_not_every_batch(tmp_path):
+    """The prune DELETE takes the write lock — running it per 500ms poll would
+    add contention for zero benefit against a 24h TTL."""
+    settings = make_settings(tmp_path)
+    conn = await open_connection(settings.db_path)
+    repo = TelemetryRepository(conn)
+    relay = OutboxRelay(repo, settings)  # standalone: no background task
+    prunes = 0
+    real = repo.prune_processed
+
+    async def spy(ttl_s):
+        nonlocal prunes
+        prunes += 1
+        return await real(ttl_s)
+
+    repo.prune_processed = spy
+    await relay.process_batch()
+    await relay.process_batch()
+    await close_connection(conn)
+    assert prunes == 1
+
+
 async def test_unprocessed_events_survive_restart(tmp_path):
     settings = make_settings(tmp_path, webhook_url=None)
     app1 = create_app(settings)
@@ -114,7 +139,8 @@ async def test_unprocessed_events_survive_restart(tmp_path):
 
 
 async def test_processed_rows_pruned(tmp_path):
-    settings = make_settings(tmp_path, processed_ttl_s=0.0)
+    settings = make_settings(tmp_path, processed_ttl_s=0.0,
+                             relay_prune_interval_s=0.0)
     app = create_app(settings)
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(transport=ASGITransport(app=app),

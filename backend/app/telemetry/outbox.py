@@ -10,6 +10,7 @@ import asyncio
 import json
 import logging
 import random
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -48,6 +49,7 @@ class OutboxRelay:
         self._settings = settings
         self._stop = asyncio.Event()
         self._client: httpx.AsyncClient | None = None
+        self._last_prune: float | None = None
 
     async def start(self) -> asyncio.Task:
         self._client = httpx.AsyncClient(
@@ -76,7 +78,13 @@ class OutboxRelay:
         pending = await self._repo.fetch_pending(self._settings.relay_batch_size)
         for row in pending:
             await self._deliver_or_retry(row)
-        await self._repo.prune_processed(self._settings.processed_ttl_s)
+        if (
+            self._last_prune is None
+            or time.monotonic() - self._last_prune
+            >= self._settings.relay_prune_interval_s
+        ):
+            await self._repo.prune_processed(self._settings.processed_ttl_s)
+            self._last_prune = time.monotonic()
         return len(pending)
 
     async def _deliver_or_retry(self, row) -> None:
