@@ -1,0 +1,11 @@
+{
+  "name": "rocketlab-e2e",
+  "private": true,
+  "devDependencies": {
+    "@playwright/test": "^1.49.1"
+  },
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit"
+  }
+}
