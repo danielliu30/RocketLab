@@ -194,7 +194,19 @@ test('UI — Spinner shows while loading', async ({ page }) => {
   });
   await page.reload();
   await expect(page.getByTestId('spinner')).toBeVisible();
-  await beat(page, 1200); // hold on the spinner before content lands
+  await beat(page, 1500); // hold on the spinner before content lands
   await expect(page.getByText('SATELLITE ID')).toBeVisible();
+  await beat(page, 1000);
+
+  // Second trigger: a refetch while the result set is empty. Rows are kept
+  // during refetches, so the first filter keeps showing the stale rows — only
+  // after the empty page lands does the next fetch have nothing to show.
+  await type(page, page.getByTestId('filter-satellite'), 'SAT-DOES-NOT-EXIST');
+  await expect(page.getByText('No telemetry entries match the current filters.')).toBeVisible();
+  await beat(page, 800);
+  await type(page, page.getByTestId('filter-satellite'), 'X');
+  await expect(page.getByTestId('spinner')).toBeVisible();
+  await beat(page, 1500);
+  await expect(page.getByText('No telemetry entries match the current filters.')).toBeVisible();
   await beat(page, 800);
 });
