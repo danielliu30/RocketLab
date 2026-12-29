@@ -9,8 +9,8 @@ filter, add, and delete entries. Component-by-component breakdown: [docs/DESIGN.
 
 ## Stack
 
-- **Backend** — Python 3.13+, FastAPI, `aiosqlite` on a persistent SQLite file
-  (WAL mode). Fully async.
+- **Backend** — Python 3.13+, FastAPI, async SQLite (`aiosqlite`, WAL mode so
+  reads never wait on writes). Data lives in a file, so it survives restarts.
 - **Frontend** — Expo SDK 57 web (React Native Web + TypeScript), Metro bundler.
 - **Ops** — Docker + docker-compose, Makefile entry point, Playwright e2e.
 
@@ -21,7 +21,7 @@ RocketLab/
 ├── backend/
 │   ├── openapi.json         # frozen API contract (see "API contract")
 │   ├── app/
-│   │   ├── main.py            # app factory: lifespan + middleware wiring
+│   │   ├── main.py            # app factory: startup + middleware wiring
 │   │   ├── config.py          # every tunable via env
 │   │   ├── api/routes/        # telemetry, healthz, metrics endpoints
 │   │   ├── core/              # errors, middleware (rate limit, concurrency, timeout, metrics)
@@ -36,7 +36,7 @@ RocketLab/
 │       ├── components/        # table, altitude chart, filters, form, badge, banner, spinner, metrics panel
 │       ├── screens/           # DashboardScreen
 │       ├── state/             # useTelemetry + useMetrics hooks
-│       ├── theme/             # mission-control design tokens
+│       ├── theme/             # colors/spacing constants
 │       └── utils/             # sort, validate, format
 ├── docs/               # dashboard screenshot
 ├── e2e/                # Playwright specs (gate + per-component demo)
@@ -55,8 +55,9 @@ docker compose up -d --build
 docker compose down
 ```
 
-First boot seeds 10 telemetry rows (`SEED=1`, idempotent `INSERT OR IGNORE`)
-so the dashboard isn't empty — set `SEED=0` to start with a clean table.
+First boot seeds 10 telemetry rows (`SEED=1`; re-seeding skips rows that
+already exist) so the dashboard isn't empty — set `SEED=0` to start with a
+clean table.
 
 ### Local dev
 
@@ -71,7 +72,7 @@ make dev-web        # expo web on :8081
 ```bash
 make lint           # ruff check + ruff format --check + prettier --check
 make test           # lint + backend pytest + frontend tsc + jest
-make smoke          # curl CRUD round-trip; BASE_URL=http://host:port to target elsewhere
+make smoke          # creates/reads/deletes a row over HTTP; BASE_URL=http://host:port to target elsewhere
 make e2e            # needs the compose stack up; Playwright drives the real UI
 make demo           # per-component walkthroughs; each test records a .webm
 make load           # load driver: req/s + p50/p95/p99 + status breakdown
@@ -92,11 +93,11 @@ checks green with a linear history (no force-push, no deletes).
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/telemetry` | `?satelliteId&status&sort&page&page_size` → `{items,total,page,page_size}`; `ETag`/`304` |
-| POST | `/telemetry` | 201 created; 200 + `X-Idempotent-Replay` on natural-key duplicate; 409 while a same-key request is still in flight |
-| POST | `/telemetry/batch` | `text/csv` body (header `satelliteId,timestamp,altitude,velocity,status`) → `{items,created,replayed}`; any malformed row 422s naming the line; ≤500 rows; one transaction — all-or-nothing |
+| POST | `/telemetry` | 201 created; 200 + `X-Idempotent-Replay` when the same satellite+timestamp already exists; 409 if the same `Idempotency-Key` is still being processed |
+| POST | `/telemetry/batch` | `text/csv` body (header `satelliteId,timestamp,altitude,velocity,status`) → `{items,created,replayed}`; any malformed row 422s naming the line; ≤500 rows; all-or-nothing |
 | GET | `/telemetry/{id}` | 200 / 404 |
 | DELETE | `/telemetry/{id}` | 204 / 404 |
-| GET | `/healthz` | liveness; exempt from rate limiting and metrics |
+| GET | `/healthz` | health check; not rate-limited or counted in metrics |
 | GET | `/metrics` | → `{uptime_s, requests_total, requests_by_route, requests_by_status, telemetry_total, outbox{pending,processed,dead_lettered}}`; feeds the dashboard's LIVE METRICS panel (3s poll) |
 
 Interactive API docs live at `/docs` (Swagger), `/redoc`, and the machine spec
@@ -117,14 +118,14 @@ Body for POST:
 ## Load testing
 
 `make load` runs `scripts/load.py`: concurrent GET reads then POST writes,
-reporting req/s, p50/p95/p99, and the status-code breakdown. Override with
-`make load ARGS="--reads 5000 --concurrency 50"`; add `--max-p99-ms` /
-`--min-rps` to fail non-zero for CI gating.
+reporting requests/sec, p50/p95/p99 response times, and the status-code
+breakdown. Override with `make load ARGS="--reads 5000 --concurrency 50"`; add
+`--max-p99-ms` / `--min-rps` to fail non-zero for CI gating.
 
-Against the compose stack the rate limiter is active, so excess load sheds as
-`429` (by design — e.g. ~300 reads at c=20 admits ~85 and rejects ~215 fast).
-To measure the raw ceiling, run a limits-relaxed instance and point the driver
-at it:
+Against the compose stack the rate limiter is on, so extra load gets a fast
+`429` instead of slowing everyone down (by design — e.g. ~300 reads at
+concurrency 20 admits ~85 and rejects ~215 immediately). To measure the raw
+ceiling, run a limits-relaxed instance and point the driver at it:
 
 ```bash
 cd backend && RATE_LIMIT_PER_SEC=100000 RATE_LIMIT_BURST=100000 \
@@ -133,23 +134,23 @@ make load ARGS="--base-url http://localhost:8001 --reads 5000 --writes 200 --con
 ```
 
 Observed baseline (Docker Desktop, local): ~196 req/s reads (p99 ~560ms),
-~91 writes/s through the serialized SQLite write path. Each run's writes use a
+~91 writes/s through the single-writer SQLite path. Each run's writes use a
 unique `SAT-LOAD-<ts>` id and persist — reseed with `docker compose down -v`.
 
 ## API contract
 
-`backend/openapi.json` is the **frozen contract** — the OpenAPI spec the app
-actually serves, committed as a golden snapshot. `test_contract.py` regenerates
-the spec on every test run and fails if it has drifted from the snapshot, so no
+`backend/openapi.json` is a **frozen copy** of the OpenAPI spec the app
+actually serves, committed to the repo. `test_contract.py` regenerates the
+spec on every test run and fails if it has drifted from the copy, so no
 endpoint, field, or constraint can change silently.
 
 Change policy:
 
-- **Additive changes** (new endpoint, new optional param, new response field):
+- **Adding things** (new endpoint, new optional param, new response field):
   allowed — regenerate the contract and review the diff.
-- **Breaking changes** (rename/remove/retype a field, new required param,
-  changed status semantics): treat as a deliberate contract change — the
-  `openapi.json` diff is the artifact to review.
+- **Changing or removing things** (rename/remove/retype a field, new required
+  param, changed status-code meaning): treat as a deliberate contract change —
+  the `openapi.json` diff is what reviewers should look at.
 - Regenerate: `make contract` (or `UPDATE_CONTRACT=1 pytest tests/test_contract.py`),
   then commit the `openapi.json` diff in the same PR as the change.
 
@@ -157,73 +158,80 @@ Change policy:
 
 ## Correctness design
 
-- **Dedup** — `UNIQUE(satellite_id, timestamp)`: a resubmitted point replays the
-  existing row (`200` + `X-Idempotent-Replay: true`) instead of duplicating.
-- **Idempotency keys** — `Idempotency-Key` header stores the first response and
-  replays it; the web client's retry loop always sends one, so double-submit is
-  safe. Keys TTL-prune after 24h.
-- **Transactional outbox** — every mutation commits its row and an `outbox`
-  event in one `BEGIN IMMEDIATE` transaction. An async relay drains it with
-  exponential backoff and dead-letters after `max_attempts`. Set `WEBHOOK_URL`
-  to deliver to a real consumer; unset is a no-op sink. At-least-once;
-  consumers dedupe on `event.id`.
-- **Serialized writes** — `asyncio.Lock` + `BEGIN IMMEDIATE` + `busy_timeout`:
-  concurrent POSTs queue cleanly (25-way parallel POSTs covered by tests).
-- **Back pressure** — per-IP token bucket → `429` + `Retry-After` (writes get a
-  half-size bucket); in-flight semaphore → `503` + `Retry-After`; per-request
-  timeout → `504`; 64KB body cap → `413`. The web client retries 429/5xx/network
-  errors with exponential backoff + jitter and honors `Retry-After`.
-- **Caching** — versioned page cache on `GET /telemetry` invalidated on every
-  write, plus `ETag`/`If-None-Match` → `304`.
-- **Metrics** — an outermost middleware counts requests by route and status
-  class (rejections included); `GET /metrics` joins them with telemetry/outbox
-  gauges, and the dashboard's LIVE METRICS panel polls it every 3s. Counters
-  are in-process and reset on restart.
-- **Persistence** — SQLite file at `backend/data/telemetry.db` (a compose
-  volume in Docker); survives restarts.
+- **No duplicates** — `UNIQUE(satellite_id, timestamp)` makes same satellite +
+  same timestamp the same entry: a resubmitted point returns the existing row
+  (`200` + `X-Idempotent-Replay: true`) instead of creating a copy.
+- **Idempotency keys** — a `Idempotency-Key` header lets a retried POST get
+  the stored answer instead of running twice; the web client's retry loop
+  always sends one, so double-submit is safe. Keys expire after 24h.
+- **Event outbox** — every mutation commits its row and an `outbox` event in
+  one database transaction, so the event can't be lost between the two writes.
+  A background task (the relay) delivers pending events with growing retry
+  delays and marks hopeless ones dead-letter after `max_attempts`. Set
+  `WEBHOOK_URL` to send events to a real receiver; without it, events are just
+  marked delivered. Delivery can repeat — receivers should ignore repeated
+  `event.id`s.
+- **One writer at a time** — a lock + `BEGIN IMMEDIATE` + `busy_timeout` make
+  concurrent POSTs queue instead of racing (25-way parallel POSTs covered by
+  tests).
+- **Overload protection** — a per-IP request budget answers `429` +
+  `Retry-After` when exceeded (writes get half the budget of reads); a cap on
+  simultaneous requests → `503` + `Retry-After`; a per-request timeout →
+  `504`; a 64KB body limit → `413`. The web client retries 429/5xx/network
+  errors with growing randomized delays and honors `Retry-After`.
+- **Caching** — list results are cached and the cache is cleared on every
+  write; the server also sends an `ETag` and answers `304` to callers that
+  send it back (`If-None-Match`).
+- **Metrics** — requests are counted by route and status class (rejections
+  included); `GET /metrics` reports them plus telemetry/outbox counts, and the
+  dashboard's LIVE METRICS panel polls it every 3s. Counters live in memory
+  and reset on restart.
+- **Persistence** — the SQLite file at `backend/data/telemetry.db` (a Docker
+  volume in compose) survives restarts.
 
 ## Assumptions
 
-- `status` is an enum: `healthy` / `degraded` / `critical` (spec gives the first
-  and third as examples).
+- `status` is one of three values: `healthy` / `degraded` / `critical` (the
+  spec gives the first and third as examples).
 - `id` is server-assigned (uuid4); `createdAt` is server time.
-- `timestamp` must be timezone-aware ISO 8601 (`Z` or `±hh:mm`); normalized to UTC.
+- `timestamp` must carry a timezone (`Z` or `±hh:mm`); it's stored as UTC.
 - `altitude`/`velocity` must be finite and `0 < n < 1e15` — `inf`/`NaN`/huge
-  values 422 rather than serialize back as invalid JSON.
+  values are rejected with 422 because they can't be sent back as valid JSON.
 - `satelliteId` is 1–64 printable characters (control chars/NUL 422).
-- `page_size` is clamped to `max_page_size` (100) rather than rejected.
-- `satelliteId` filters as an escaped substring match (the UI exposes free-text
+- `page_size` over the max (100) is clamped to 100 rather than rejected.
+- `satelliteId` filters as a substring match (the UI exposes free-text
   search); `status` is exact.
 - `sort` accepts `timestamp`/`altitude`/`velocity`, `-`-prefixed for descending
   (default `-timestamp`); anything else is a 422. Sorting is server-side so it
   orders the whole result set, not just the loaded page.
 - No auth — per the spec. A real deployment would add at least an API key on
   POST/DELETE (see Risks).
-- Outbox delivery is at-least-once; the default sink is a no-op until
+- Event delivery can repeat; the default receiver does nothing until
   `WEBHOOK_URL` is configured.
 
 ## Known limits / risks
 
-- SQLite has a single writer — writes serialize; fine here, Postgres is the
-  upgrade path (schema is already constraint-based).
-- A `504` response means the request *may* have been applied — cancellation
-  doesn't guarantee rollback. Retry safely via natural-key dedup or an
+- SQLite only allows one writer at a time — fine here; Postgres is the
+  upgrade path (the schema is already constraint-based).
+- A `504` response means the request *may* still have been applied —
+  cancellation doesn't guarantee rollback. Retry safely: the same
+  satellite+timestamp replays instead of duplicating, or send an
   `Idempotency-Key`.
-- `COUNT(*)` + `OFFSET` pagination reads scan per query — fine at this size;
-  at scale, keyset (cursor) pagination is the upgrade path.
-- Rate limiter, cache, and the relay are in-process — a multi-replica deploy
-  needs Redis/a claim-lease on outbox rows.
-- No authentication/authorization on the API — the JWT + RBAC design for
+- `COUNT(*)` + `OFFSET` pagination scans per query — fine at this size; at
+  scale, page by "rows after a bookmark" (keyset/cursor) instead.
+- The rate limiter, cache, and relay live inside the API process — running
+  several API replicas would need Redis and a shared claim on outbox rows.
+- No authentication/authorization on the API — the login + roles design for
   adding it without restructuring is in [docs/DESIGN.md](docs/DESIGN.md).
-- `EXPO_PUBLIC_API_URL` is baked into the web bundle at build — changing the API
-  origin requires a rebuild (compose build arg).
+- `EXPO_PUBLIC_API_URL` is baked into the web bundle at build time — changing
+  the API origin requires a rebuild (compose build arg).
 
 ## Configuration
 
 All backend knobs are env vars (see `backend/app/config.py`): `DB_PATH`, `SEED`,
 `RATE_LIMIT_PER_SEC`, `RATE_LIMIT_BURST`, `MAX_IN_FLIGHT`, `REQUEST_TIMEOUT_S`,
 `MAX_BODY_BYTES`, `MAX_PAGE_SIZE`, `WEBHOOK_URL`, `RELAY_*`, `CORS_ORIGINS`,
-`TRUSTED_PROXIES` (comma-sep peer IPs whose `X-Forwarded-For` is honored by the
-rate limiter; `*` = trust any peer — compose sets it since traffic arrives via
-the NAT gateway).
+`TRUSTED_PROXIES` (comma-separated proxy IPs whose `X-Forwarded-For` header is
+trusted for rate limiting; `*` = trust any peer — compose sets it since
+traffic arrives through Docker's NAT gateway).
 Frontend: `EXPO_PUBLIC_API_URL` (default `http://localhost:8000`).
