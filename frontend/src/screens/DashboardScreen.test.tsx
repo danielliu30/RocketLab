@@ -41,3 +41,30 @@ it('shows a new error after the previous one was dismissed', async () => {
 
   await screen.findByText('second failure');
 });
+
+it('clamps back to the last page when a delete empties the current one', async () => {
+  const rows = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      id: `t${i}`,
+      satelliteId: `SAT-${i}`,
+      timestamp: '2026-01-01T00:00:00Z',
+      altitude: 500,
+      velocity: 7.5,
+      status: 'healthy' as const,
+      createdAt: '2026-01-01T00:00:00Z',
+    }));
+  mocked.listTelemetry
+    .mockResolvedValueOnce({ items: rows(10), total: 11, page: 1, page_size: 10 })
+    .mockResolvedValueOnce({ items: rows(1), total: 11, page: 2, page_size: 10 })
+    // Post-delete refresh: page 2 is now out of range → clamp → refetch.
+    .mockResolvedValueOnce({ items: [], total: 10, page: 2, page_size: 10 })
+    .mockResolvedValueOnce({ items: rows(10), total: 10, page: 1, page_size: 10 });
+  mocked.deleteTelemetry.mockResolvedValue(undefined);
+
+  render(<DashboardScreen />);
+  await screen.findByText(/PAGE 1 OF 2/);
+  fireEvent.press(screen.getByTestId('page-next'));
+  await screen.findByText(/PAGE 2 OF 2/);
+  fireEvent.press(screen.getByTestId('delete-t0'));
+  await screen.findByText(/PAGE 1 OF 1 · 10 RECORDS/);
+});

@@ -53,15 +53,19 @@ function reducer(state: State, action: Action): State {
   switch (action.type) {
     case 'request':
       return { ...state, loading: true, error: null };
-    case 'loaded':
+    case 'loaded': {
+      // A delete/shrinking total can strand the current page — clamping here
+      // changes state.page, which re-triggers refresh for the in-range page.
+      const maxPage = Math.max(1, Math.ceil(action.data.total / state.pageSize));
       return {
         ...state,
         loading: false,
         items: action.data.items,
         total: action.data.total,
-        page: action.data.page,
+        page: Math.min(action.data.page, maxPage),
         error: null,
       };
+    }
     case 'failed':
       return { ...state, loading: false, submitting: false, error: action.error };
     case 'filters':
