@@ -100,7 +100,7 @@ describe('api', () => {
     expect(JSON.parse(String(calls[0].init?.body)).satelliteId).toBe('SAT-1');
   });
 
-  it('posts CSV batches as text/csv with an idempotency key', async () => {
+  it('posts CSV batches as text/csv', async () => {
     const calls = mockFetch({ status: 200, body: { items: [], created: 2, replayed: 0 } });
     await api.uploadCsv(
       'satelliteId,timestamp,altitude,velocity,status\nSAT-1,t,500,7.5,healthy\n',
@@ -108,7 +108,6 @@ describe('api', () => {
     expect(String(calls[0].url)).toContain('/telemetry/batch');
     const headers = calls[0].init?.headers as Record<string, string>;
     expect(headers['content-type']).toBe('text/csv');
-    expect(headers['idempotency-key']).toBeTruthy();
   });
 
   it('surfaces the server detail message on errors', async () => {

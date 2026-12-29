@@ -110,9 +110,11 @@ export const api = {
   },
 
   uploadCsv(csv: string): Promise<TelemetryBatchResult> {
+    // No Idempotency-Key: the batch route doesn't read it — the natural-key
+    // dedup inside the atomic transaction already makes a retry safe.
     return request<TelemetryBatchResult>('/telemetry/batch', {
       method: 'POST',
-      headers: { 'content-type': 'text/csv', 'idempotency-key': newIdempotencyKey() },
+      headers: { 'content-type': 'text/csv' },
       body: csv,
     });
   },
