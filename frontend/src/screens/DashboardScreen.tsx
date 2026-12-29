@@ -17,7 +17,9 @@ export function DashboardScreen() {
   const { state, sorted } = tl;
   const [dismissed, setDismissed] = useState(false);
   // A *new* error must surface even after the user dismissed the last one.
-  useEffect(() => { setDismissed(false); }, [state.error]);
+  useEffect(() => {
+    setDismissed(false);
+  }, [state.error]);
   const maxPage = Math.max(1, Math.ceil(state.total / state.pageSize));
   const error = dismissed ? null : state.error;
 
@@ -30,16 +32,17 @@ export function DashboardScreen() {
             <Text style={styles.subtitle}>SATELLITE TELEMETRY</Text>
           </View>
 
-          {error ? (
-            <ErrorBanner message={error} onDismiss={() => setDismissed(true)} />
-          ) : null}
+          {error ? <ErrorBanner message={error} onDismiss={() => setDismissed(true)} /> : null}
 
           <MetricsPanel metrics={metrics} />
 
           <FilterBar
             satelliteId={state.filters.satelliteId}
             status={state.filters.status}
-            onChange={(f) => { setDismissed(false); tl.setFilters(f); }}
+            onChange={(f) => {
+              setDismissed(false);
+              tl.setFilters(f);
+            }}
           />
 
           {state.loading ? (
@@ -94,7 +97,13 @@ const styles = StyleSheet.create({
   },
   header: { marginBottom: 20 },
   logo: { color: theme.colors.accent, fontSize: 22, fontWeight: '800', letterSpacing: 4 },
-  subtitle: { color: theme.colors.muted, fontSize: 11, fontWeight: '700', letterSpacing: 3, marginTop: 2 },
+  subtitle: {
+    color: theme.colors.muted,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 3,
+    marginTop: 2,
+  },
   pager: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -2,9 +2,7 @@
  * backoff + jitter, honors Retry-After, and sends an Idempotency-Key on POST
  * so a retried mutation can't double-write. */
 
-import type {
-  Metrics, Telemetry, TelemetryCreate, TelemetryPage, TelemetryQuery,
-} from './types';
+import type { Metrics, Telemetry, TelemetryCreate, TelemetryPage, TelemetryQuery } from './types';
 
 export class ApiError extends Error {
   constructor(
@@ -46,7 +44,11 @@ export function newIdempotencyKey(): string {
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-async function request<T>(path: string, init: RequestInit = {}, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<T> {
+async function request<T>(
+  path: string,
+  init: RequestInit = {},
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+): Promise<T> {
   let lastRetryAfter: string | null = null;
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     if (attempt > 0) await sleep(retryDelayMs(attempt - 1, lastRetryAfter));

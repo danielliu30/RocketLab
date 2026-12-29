@@ -86,19 +86,45 @@ export function TelemetryForm({ submitting, onSubmit }: Props) {
   return (
     <View style={styles.form} testID="telemetry-form">
       <Text style={styles.title}>NEW TELEMETRY ENTRY</Text>
-      <Field label="SATELLITE ID" value={input.satelliteId} onChange={set('satelliteId')}
-        placeholder="SAT-004" error={errors.satelliteId} testID="field-satelliteId"
-        maxLength={64} />
-      <Field label="TIMESTAMP" value={input.timestamp} onChange={set('timestamp')}
-        placeholder="2026-12-28T12:00:00Z" error={errors.timestamp} testID="field-timestamp" />
+      <Field
+        label="SATELLITE ID"
+        value={input.satelliteId}
+        onChange={set('satelliteId')}
+        placeholder="SAT-004"
+        error={errors.satelliteId}
+        testID="field-satelliteId"
+        maxLength={64}
+      />
+      <Field
+        label="TIMESTAMP"
+        value={input.timestamp}
+        onChange={set('timestamp')}
+        placeholder="2026-12-28T12:00:00Z"
+        error={errors.timestamp}
+        testID="field-timestamp"
+      />
       <View style={styles.row}>
         <View style={styles.half}>
-          <Field label="ALTITUDE (KM)" value={input.altitude} onChange={set('altitude')}
-            placeholder="550.0" error={errors.altitude} testID="field-altitude" numeric />
+          <Field
+            label="ALTITUDE (KM)"
+            value={input.altitude}
+            onChange={set('altitude')}
+            placeholder="550.0"
+            error={errors.altitude}
+            testID="field-altitude"
+            numeric
+          />
         </View>
         <View style={styles.half}>
-          <Field label="VELOCITY (KM/S)" value={input.velocity} onChange={set('velocity')}
-            placeholder="7.6" error={errors.velocity} testID="field-velocity" numeric />
+          <Field
+            label="VELOCITY (KM/S)"
+            value={input.velocity}
+            onChange={set('velocity')}
+            placeholder="7.6"
+            error={errors.velocity}
+            testID="field-velocity"
+            numeric
+          />
         </View>
       </View>
       <Text style={styles.label}>HEALTH STATUS *</Text>
@@ -106,9 +132,12 @@ export function TelemetryForm({ submitting, onSubmit }: Props) {
         {STATUSES.map((s) => {
           const active = input.status === s;
           return (
-            <Pressable key={s} onPress={() => set('status')(s)}
+            <Pressable
+              key={s}
+              onPress={() => set('status')(s)}
               style={[styles.segment, active && styles.segmentActive]}
-              testID={`form-status-${s}`}>
+              testID={`form-status-${s}`}
+            >
               <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
                 {s.toUpperCase()}
               </Text>
@@ -118,7 +147,13 @@ export function TelemetryForm({ submitting, onSubmit }: Props) {
       </View>
       {errors.status ? <Text style={styles.errorText}>{errors.status}</Text> : null}
       <View style={styles.actions}>
-        <Pressable style={styles.cancel} onPress={() => { setOpen(false); setErrors({}); }}>
+        <Pressable
+          style={styles.cancel}
+          onPress={() => {
+            setOpen(false);
+            setErrors({});
+          }}
+        >
           <Text style={styles.cancelText}>CANCEL</Text>
         </Pressable>
         <Pressable
@@ -152,9 +187,21 @@ const styles = StyleSheet.create({
     padding: 16,
     marginTop: 12,
   },
-  title: { color: theme.colors.text, fontSize: 12, fontWeight: '700', letterSpacing: 1, marginBottom: 12 },
+  title: {
+    color: theme.colors.text,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 1,
+    marginBottom: 12,
+  },
   field: { marginBottom: 10 },
-  label: { color: theme.colors.muted, fontSize: 10, fontWeight: '700', letterSpacing: 1, marginBottom: 4 },
+  label: {
+    color: theme.colors.muted,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1,
+    marginBottom: 4,
+  },
   input: {
     backgroundColor: theme.colors.inputBg,
     borderColor: theme.colors.border,

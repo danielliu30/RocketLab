@@ -43,9 +43,27 @@ export function TelemetryTable({ items, sortKey, sortDir, onSort, onDelete }: Pr
     <View style={styles.table}>
       <View style={[styles.row, styles.header]}>
         <Text style={[styles.cell, styles.headerText]}>SATELLITE ID</Text>
-        <SortHeader label="TIMESTAMP" sortKey="timestamp" activeKey={sortKey} dir={sortDir} onSort={onSort} />
-        <SortHeader label="ALTITUDE" sortKey="altitude" activeKey={sortKey} dir={sortDir} onSort={onSort} />
-        <SortHeader label="VELOCITY" sortKey="velocity" activeKey={sortKey} dir={sortDir} onSort={onSort} />
+        <SortHeader
+          label="TIMESTAMP"
+          sortKey="timestamp"
+          activeKey={sortKey}
+          dir={sortDir}
+          onSort={onSort}
+        />
+        <SortHeader
+          label="ALTITUDE"
+          sortKey="altitude"
+          activeKey={sortKey}
+          dir={sortDir}
+          onSort={onSort}
+        />
+        <SortHeader
+          label="VELOCITY"
+          sortKey="velocity"
+          activeKey={sortKey}
+          dir={sortDir}
+          onSort={onSort}
+        />
         <Text style={[styles.cell, styles.headerText]}>STATUS</Text>
         <View style={styles.delete} />
       </View>

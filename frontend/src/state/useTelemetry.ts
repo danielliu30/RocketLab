@@ -73,7 +73,11 @@ function reducer(state: State, action: Action): State {
       return { ...state, sortKey: next.key, sortDir: next.dir };
     }
     case 'submitting':
-      return { ...state, submitting: action.submitting, error: action.submitting ? null : state.error };
+      return {
+        ...state,
+        submitting: action.submitting,
+        error: action.submitting ? null : state.error,
+      };
     default:
       return state;
   }

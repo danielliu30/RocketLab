@@ -8,8 +8,13 @@ import { TelemetryForm } from './TelemetryForm';
 import { TelemetryTable } from './TelemetryTable';
 
 const entry: Telemetry = {
-  id: 't1', satelliteId: 'SAT-001', timestamp: '2026-12-28T12:00:00Z',
-  altitude: 550.2, velocity: 7.6, status: 'degraded', createdAt: '2026-12-28T12:00:00Z',
+  id: 't1',
+  satelliteId: 'SAT-001',
+  timestamp: '2026-12-28T12:00:00Z',
+  altitude: 550.2,
+  velocity: 7.6,
+  status: 'degraded',
+  createdAt: '2026-12-28T12:00:00Z',
 };
 
 describe('StatusBadge', () => {
@@ -29,7 +34,9 @@ describe('Spinner', () => {
 
 describe('MetricsPanel', () => {
   const metrics: Metrics = {
-    uptime_s: 42.5, requests_total: 7, telemetry_total: 10,
+    uptime_s: 42.5,
+    requests_total: 7,
+    telemetry_total: 10,
     requests_by_route: { '/telemetry': 7 },
     requests_by_status: { '2xx': 6, '4xx': 1 },
     outbox: { pending: 1, processed: 12, dead_lettered: 0 },
@@ -54,8 +61,13 @@ describe('TelemetryTable', () => {
 
   it('renders rows and column headers', () => {
     render(
-      <TelemetryTable items={[entry]} sortKey="timestamp" sortDir="desc"
-        onSort={noop} onDelete={noop} />,
+      <TelemetryTable
+        items={[entry]}
+        sortKey="timestamp"
+        sortDir="desc"
+        onSort={noop}
+        onDelete={noop}
+      />,
     );
     expect(screen.getByText('SAT-001')).toBeTruthy();
     expect(screen.getByText('SATELLITE ID')).toBeTruthy();
@@ -65,8 +77,13 @@ describe('TelemetryTable', () => {
 
   it('shows an empty state with no rows', () => {
     render(
-      <TelemetryTable items={[]} sortKey="timestamp" sortDir="desc"
-        onSort={noop} onDelete={noop} />,
+      <TelemetryTable
+        items={[]}
+        sortKey="timestamp"
+        sortDir="desc"
+        onSort={noop}
+        onDelete={noop}
+      />,
     );
     expect(screen.getByText(/no telemetry entries/i)).toBeTruthy();
   });
@@ -75,8 +92,13 @@ describe('TelemetryTable', () => {
     const onSort = jest.fn();
     const onDelete = jest.fn();
     const { getByTestId } = render(
-      <TelemetryTable items={[entry]} sortKey="timestamp" sortDir="desc"
-        onSort={onSort} onDelete={onDelete} />,
+      <TelemetryTable
+        items={[entry]}
+        sortKey="timestamp"
+        sortDir="desc"
+        onSort={onSort}
+        onDelete={onDelete}
+      />,
     );
     fireEvent.press(getByTestId('sort-altitude'));
     fireEvent.press(getByTestId('delete-t1'));
@@ -108,9 +130,14 @@ describe('TelemetryForm', () => {
     fireEvent.press(screen.getByTestId('form-status-healthy'));
     fireEvent.press(screen.getByTestId('submit-entry'));
     await screen.findByTestId('open-form'); // form collapsed after success
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
-      satelliteId: 'SAT-NEW', altitude: 550, velocity: 7.6, status: 'healthy',
-    }));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        satelliteId: 'SAT-NEW',
+        altitude: 550,
+        velocity: 7.6,
+        status: 'healthy',
+      }),
+    );
   });
 
   it('strips non-numeric input from altitude/velocity fields', () => {

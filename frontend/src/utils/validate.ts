@@ -28,11 +28,13 @@ export function validateEntry(input: FormInput): FormErrors {
 
   const altitude = Number(input.altitude);
   if (!input.altitude.trim()) errors.altitude = 'Altitude is required';
-  else if (!Number.isFinite(altitude) || altitude <= 0) errors.altitude = 'Must be a positive number';
+  else if (!Number.isFinite(altitude) || altitude <= 0)
+    errors.altitude = 'Must be a positive number';
 
   const velocity = Number(input.velocity);
   if (!input.velocity.trim()) errors.velocity = 'Velocity is required';
-  else if (!Number.isFinite(velocity) || velocity <= 0) errors.velocity = 'Must be a positive number';
+  else if (!Number.isFinite(velocity) || velocity <= 0)
+    errors.velocity = 'Must be a positive number';
 
   if (!STATUSES.includes(input.status as Status)) errors.status = 'Pick a health status';
 

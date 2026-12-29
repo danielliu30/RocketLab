@@ -2,7 +2,9 @@ import { api, ApiError, newIdempotencyKey, retryDelayMs, shouldRetry } from './c
 
 const okPage = { items: [], total: 0, page: 1, page_size: 20 };
 
-function mockFetch(...responses: Array<{ status: number; body?: unknown; headers?: Record<string, string> } | Error>) {
+function mockFetch(
+  ...responses: Array<{ status: number; body?: unknown; headers?: Record<string, string> } | Error>
+) {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
   globalThis.fetch = jest.fn(async (url: any, init?: any) => {
     calls.push({ url: String(url), init });
@@ -56,7 +58,10 @@ describe('api', () => {
   });
 
   it('retries a 429 using Retry-After then succeeds', async () => {
-    jest.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: any) => { fn(); return 0; }) as any);
+    jest.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: any) => {
+      fn();
+      return 0;
+    }) as any);
     const calls = mockFetch(
       { status: 429, headers: { 'retry-after': '1' } },
       { status: 200, body: okPage },
@@ -73,7 +78,10 @@ describe('api', () => {
   });
 
   it('maps unreachable to ApiError status 0 after retries', async () => {
-    jest.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: any) => { fn(); return 0; }) as any);
+    jest.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: any) => {
+      fn();
+      return 0;
+    }) as any);
     mockFetch(new Error('boom'), new Error('boom'), new Error('boom'), new Error('boom'));
     await expect(api.listTelemetry()).rejects.toMatchObject({ status: 0 });
   });
@@ -81,8 +89,11 @@ describe('api', () => {
   it('sends an idempotency key and JSON body on create', async () => {
     const calls = mockFetch({ status: 201, body: { id: 'x' } });
     await api.createTelemetry({
-      satelliteId: 'SAT-1', timestamp: '2026-12-28T12:00:00Z',
-      altitude: 500, velocity: 7.5, status: 'healthy',
+      satelliteId: 'SAT-1',
+      timestamp: '2026-12-28T12:00:00Z',
+      altitude: 500,
+      velocity: 7.5,
+      status: 'healthy',
     });
     const headers = calls[0].init?.headers as Record<string, string>;
     expect(headers['idempotency-key']).toBeTruthy();
