@@ -1,20 +1,21 @@
-"""Telemetry endpoints. Thin: validation in, service call, response out."""
+"""Telemetry endpoints. Thin: validation in, service call, response out.
 
-import json
+response_model is declared everywhere so the generated OpenAPI spec is the
+real contract and FastAPI validates what we serialize."""
 
 from fastapi import APIRouter, Depends, Query, Request, Response
-from fastapi.responses import JSONResponse
 
 from app.api.deps import get_repo, get_service, get_settings
 from app.core.errors import ApiError
-from app.telemetry.models import Status, TelemetryCreate
+from app.telemetry.models import Status, Telemetry, TelemetryCreate, TelemetryPage
 
 router = APIRouter()
 
 
-@router.get("/telemetry")
+@router.get("/telemetry", response_model=TelemetryPage)
 async def list_telemetry(
     request: Request,
+    response: Response,
     satelliteId: str | None = None,
     status: Status | None = None,
     page: int = Query(default=1, ge=1),
@@ -33,15 +34,14 @@ async def list_telemetry(
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=304, headers={"ETag": etag})
     result = await service.list(**query)
-    return JSONResponse(
-        content=json.loads(result.model_dump_json()),
-        headers={"ETag": etag},
-    )
+    response.headers["ETag"] = etag
+    return result
 
 
-@router.post("/telemetry")
+@router.post("/telemetry", response_model=Telemetry)
 async def create_telemetry(
     request: Request,
+    response: Response,
     body: TelemetryCreate,
     service=Depends(get_service),
     repo=Depends(get_repo),
@@ -50,27 +50,25 @@ async def create_telemetry(
     if key:
         stored = await repo.get_idempotency(key)
         if stored:
-            return JSONResponse(
-                content=json.loads(stored["response_json"]),
-                status_code=stored["status_code"],
-                headers={"X-Idempotent-Replay": "true"},
-            )
+            response.status_code = stored["status_code"]
+            response.headers["X-Idempotent-Replay"] = "true"
+            return Telemetry.model_validate_json(stored["response_json"])
 
     entry, created = await service.create(body)
-    status_code = 201 if created else 200
-    payload = json.loads(entry.model_dump_json())
-    headers = {"X-Idempotent-Replay": "true"} if not created else {}
+    response.status_code = 201 if created else 200
+    if not created:
+        response.headers["X-Idempotent-Replay"] = "true"
     if key:
-        await repo.put_idempotency(key, status_code, entry.model_dump_json())
-    return JSONResponse(content=payload, status_code=status_code, headers=headers)
+        await repo.put_idempotency(key, response.status_code, entry.model_dump_json())
+    return entry
 
 
-@router.get("/telemetry/{telemetry_id}")
+@router.get("/telemetry/{telemetry_id}", response_model=Telemetry)
 async def get_telemetry(telemetry_id: str, service=Depends(get_service)):
     entry = await service.get(telemetry_id)
     if entry is None:
         raise ApiError(404, "telemetry entry not found")
-    return JSONResponse(content=json.loads(entry.model_dump_json()))
+    return entry
 
 
 @router.delete("/telemetry/{telemetry_id}", status_code=204)
