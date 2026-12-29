@@ -7,7 +7,7 @@ PIP := $(VENV)/bin/pip
 PYTEST := $(VENV)/bin/pytest
 UVICORN := $(VENV)/bin/uvicorn
 
-.PHONY: setup dev-api dev-web lint test test-backend test-frontend smoke e2e test-all docker-up docker-down clean contract load
+.PHONY: setup dev-api dev-web lint fmt test test-backend test-frontend smoke e2e test-all docker-up docker-down clean contract load
 
 setup: $(VENV)/bin/activate
 	cd frontend && npm ci
@@ -23,7 +23,12 @@ dev-web:
 	cd frontend && npx expo start --web --port 8081
 
 lint: $(VENV)/bin/activate
-	cd backend && ../$(VENV)/bin/ruff check .
+	cd backend && ../$(VENV)/bin/ruff check . && ../$(VENV)/bin/ruff format --check .
+	cd frontend && npx prettier --check "../frontend/src/**/*.{ts,tsx}" "../e2e/**/*.ts"
+
+fmt: $(VENV)/bin/activate
+	cd backend && ../$(VENV)/bin/ruff format .
+	cd frontend && npx prettier --write "../frontend/src/**/*.{ts,tsx}" "../e2e/**/*.ts"
 
 test: lint test-backend test-frontend
 
