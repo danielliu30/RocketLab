@@ -26,15 +26,16 @@ export function validateEntry(input: FormInput): FormErrors {
     errors.timestamp = 'Use ISO 8601 with timezone, e.g. 2026-12-28T12:00:00Z';
   }
 
+  // Bounds mirror the API contract: finite, >0, <1e15 (rejects inf/huge).
   const altitude = Number(input.altitude);
   if (!input.altitude.trim()) errors.altitude = 'Altitude is required';
-  else if (!Number.isFinite(altitude) || altitude <= 0)
-    errors.altitude = 'Must be a positive number';
+  else if (!Number.isFinite(altitude) || altitude <= 0 || altitude >= 1e15)
+    errors.altitude = 'Must be a positive number (< 1e15)';
 
   const velocity = Number(input.velocity);
   if (!input.velocity.trim()) errors.velocity = 'Velocity is required';
-  else if (!Number.isFinite(velocity) || velocity <= 0)
-    errors.velocity = 'Must be a positive number';
+  else if (!Number.isFinite(velocity) || velocity <= 0 || velocity >= 1e15)
+    errors.velocity = 'Must be a positive number (< 1e15)';
 
   if (!STATUSES.includes(input.status as Status)) errors.status = 'Pick a health status';
 

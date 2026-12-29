@@ -29,7 +29,7 @@ describe('validateEntry', () => {
     expect(validateEntry({ ...good, timestamp: 'soon-ish' }).timestamp).toBeTruthy();
   });
 
-  it.each(['0', '-3', 'abc', ''])('rejects altitude %s', (altitude) => {
+  it.each(['0', '-3', 'abc', '', 'Infinity', '1e999'])('rejects altitude %s', (altitude) => {
     expect(validateEntry({ ...good, altitude }).altitude).toBeTruthy();
   });
 
