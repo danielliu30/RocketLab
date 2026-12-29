@@ -4,6 +4,7 @@ import type { Metrics, Telemetry } from '../api/types';
 import { MetricsPanel } from './MetricsPanel';
 import { Spinner } from './Spinner';
 import { StatusBadge } from './StatusBadge';
+import { TelemetryForm } from './TelemetryForm';
 import { TelemetryTable } from './TelemetryTable';
 
 const entry: Telemetry = {
@@ -81,5 +82,42 @@ describe('TelemetryTable', () => {
     fireEvent.press(getByTestId('delete-t1'));
     expect(onSort).toHaveBeenCalledWith('altitude');
     expect(onDelete).toHaveBeenCalledWith('t1');
+  });
+});
+
+describe('TelemetryForm', () => {
+  it('guards submit: empty form surfaces errors and never calls onSubmit', () => {
+    const onSubmit = jest.fn();
+    render(<TelemetryForm submitting={false} onSubmit={onSubmit} />);
+    fireEvent.press(screen.getByTestId('open-form'));
+    fireEvent.press(screen.getByTestId('submit-entry'));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByText('Satellite ID is required')).toBeTruthy();
+    expect(screen.getByText('Timestamp is required')).toBeTruthy();
+    expect(screen.getByText('Pick a health status')).toBeTruthy();
+  });
+
+  it('submits a complete entry and resets the form', async () => {
+    const onSubmit = jest.fn().mockResolvedValue(undefined);
+    render(<TelemetryForm submitting={false} onSubmit={onSubmit} />);
+    fireEvent.press(screen.getByTestId('open-form'));
+    fireEvent.changeText(screen.getByTestId('field-satelliteId'), 'SAT-NEW');
+    fireEvent.changeText(screen.getByTestId('field-timestamp'), '2026-12-28T12:00:00Z');
+    fireEvent.changeText(screen.getByTestId('field-altitude'), '550');
+    fireEvent.changeText(screen.getByTestId('field-velocity'), '7.6');
+    fireEvent.press(screen.getByTestId('form-status-healthy'));
+    fireEvent.press(screen.getByTestId('submit-entry'));
+    await screen.findByTestId('open-form'); // form collapsed after success
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      satelliteId: 'SAT-NEW', altitude: 550, velocity: 7.6, status: 'healthy',
+    }));
+  });
+
+  it('strips non-numeric input from altitude/velocity fields', () => {
+    render(<TelemetryForm submitting={false} onSubmit={jest.fn()} />);
+    fireEvent.press(screen.getByTestId('open-form'));
+    const alt = screen.getByTestId('field-altitude');
+    fireEvent.changeText(alt, '5a-5x.0');
+    expect(alt.props.value).toBe('55.0');
   });
 });

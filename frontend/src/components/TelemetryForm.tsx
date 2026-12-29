@@ -19,6 +19,8 @@ function Field({
   placeholder,
   error,
   testID,
+  numeric,
+  maxLength,
 }: {
   label: string;
   value: string;
@@ -26,17 +28,21 @@ function Field({
   placeholder: string;
   error?: string;
   testID: string;
+  numeric?: boolean;
+  maxLength?: number;
 }) {
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={styles.label}>{label} *</Text>
       <TextInput
         style={[styles.input, error ? styles.inputError : null]}
         value={value}
-        onChangeText={onChange}
+        onChangeText={(text) => onChange(numeric ? text.replace(/[^0-9.]/g, '') : text)}
         placeholder={placeholder}
         placeholderTextColor={theme.colors.muted}
         autoCapitalize="none"
+        inputMode={numeric ? 'decimal' : 'text'}
+        maxLength={maxLength}
         testID={testID}
       />
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
@@ -79,20 +85,21 @@ export function TelemetryForm({ submitting, onSubmit }: Props) {
     <View style={styles.form} testID="telemetry-form">
       <Text style={styles.title}>NEW TELEMETRY ENTRY</Text>
       <Field label="SATELLITE ID" value={input.satelliteId} onChange={set('satelliteId')}
-        placeholder="SAT-004" error={errors.satelliteId} testID="field-satelliteId" />
+        placeholder="SAT-004" error={errors.satelliteId} testID="field-satelliteId"
+        maxLength={64} />
       <Field label="TIMESTAMP" value={input.timestamp} onChange={set('timestamp')}
         placeholder="2026-12-28T12:00:00Z" error={errors.timestamp} testID="field-timestamp" />
       <View style={styles.row}>
         <View style={styles.half}>
           <Field label="ALTITUDE (KM)" value={input.altitude} onChange={set('altitude')}
-            placeholder="550.0" error={errors.altitude} testID="field-altitude" />
+            placeholder="550.0" error={errors.altitude} testID="field-altitude" numeric />
         </View>
         <View style={styles.half}>
           <Field label="VELOCITY (KM/S)" value={input.velocity} onChange={set('velocity')}
-            placeholder="7.6" error={errors.velocity} testID="field-velocity" />
+            placeholder="7.6" error={errors.velocity} testID="field-velocity" numeric />
         </View>
       </View>
-      <Text style={styles.label}>HEALTH STATUS</Text>
+      <Text style={styles.label}>HEALTH STATUS *</Text>
       <View style={styles.segmented}>
         {STATUSES.map((s) => {
           const active = input.status === s;

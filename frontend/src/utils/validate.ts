@@ -15,7 +15,9 @@ const TZ_SUFFIX = /(Z|[+-]\d{2}:?\d{2})$/i;
 export function validateEntry(input: FormInput): FormErrors {
   const errors: FormErrors = {};
 
-  if (!input.satelliteId.trim()) errors.satelliteId = 'Satellite ID is required';
+  const satelliteId = input.satelliteId.trim();
+  if (!satelliteId) errors.satelliteId = 'Satellite ID is required';
+  else if (satelliteId.length > 64) errors.satelliteId = '64 characters max';
 
   const ts = input.timestamp.trim();
   if (!ts) {

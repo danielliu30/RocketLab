@@ -17,6 +17,10 @@ describe('validateEntry', () => {
     expect(validateEntry({ ...good, satelliteId: '  ' }).satelliteId).toBeTruthy();
   });
 
+  it('caps satelliteId at 64 chars (mirrors the API)', () => {
+    expect(validateEntry({ ...good, satelliteId: 'S'.repeat(65) }).satelliteId).toBeTruthy();
+  });
+
   it('rejects a timestamp without timezone', () => {
     expect(validateEntry({ ...good, timestamp: '2026-12-28T12:00:00' }).timestamp).toBeTruthy();
   });
