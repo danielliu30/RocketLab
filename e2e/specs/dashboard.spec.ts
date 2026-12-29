@@ -1,8 +1,56 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type APIRequestContext } from '@playwright/test';
 
-test.beforeEach(async ({ page }) => {
+const API = process.env.E2E_API_URL ?? 'http://localhost:8000';
+
+interface Row {
+  id: string;
+  satelliteId: string;
+  timestamp: string;
+  altitude: number;
+  velocity: number;
+  status: string;
+}
+
+const key = (r: Row) => `${r.satelliteId}|${r.timestamp}`;
+
+async function allRows(request: APIRequestContext): Promise<Row[]> {
+  const res = await request.get(`${API}/telemetry?page_size=100`);
+  return (await res.json()).items;
+}
+
+// The suite drives the live stack: snapshot the table before each test and
+// restore it after — delete rows a test added, re-post rows a test deleted
+// (natural-key dedup makes both directions idempotent).
+let snapshot: Row[] = [];
+
+test.beforeEach(async ({ page, request }) => {
+  snapshot = await allRows(request);
   await page.goto('/');
   await expect(page.getByText('ROCKETLAB')).toBeVisible();
+});
+
+test.afterEach(async ({ request }) => {
+  const now = await allRows(request);
+  const before = new Set(snapshot.map(key));
+  for (const row of now) {
+    if (!before.has(key(row))) {
+      await request.delete(`${API}/telemetry/${row.id}`);
+    }
+  }
+  const remaining = new Set(now.filter((r) => before.has(key(r))).map(key));
+  for (const row of snapshot) {
+    if (!remaining.has(key(row))) {
+      await request.post(`${API}/telemetry`, {
+        data: {
+          satelliteId: row.satelliteId,
+          timestamp: row.timestamp,
+          altitude: row.altitude,
+          velocity: row.velocity,
+          status: row.status,
+        },
+      });
+    }
+  }
 });
 
 test('renders seeded telemetry rows', async ({ page }) => {
