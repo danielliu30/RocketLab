@@ -282,6 +282,15 @@ describe('TelemetryChart', () => {
     expect(screen.getByText('500.0 km – 1000.0 km')).toBeTruthy();
   });
 
+  it('labels each bar with its value and legends only present statuses', () => {
+    render(<TelemetryChart items={items} />);
+    expect(screen.getByText('500')).toBeTruthy();
+    expect(screen.getByText('1000')).toBeTruthy();
+    expect(screen.getByText('HEALTHY')).toBeTruthy();
+    expect(screen.getByText('CRITICAL')).toBeTruthy();
+    expect(screen.queryByText('DEGRADED')).toBeNull();
+  });
+
   it('renders nothing with no rows', () => {
     render(<TelemetryChart items={[]} />);
     expect(screen.queryByTestId('telemetry-chart')).toBeNull();

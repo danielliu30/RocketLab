@@ -1,25 +1,27 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { Telemetry } from '../api/types';
+import type { Status, Telemetry } from '../api/types';
 import { theme } from '../theme/theme';
 import { formatAltitude } from '../utils/format';
 
 const CHART_HEIGHT = 72;
+const STATUS_ORDER: Status[] = ['healthy', 'degraded', 'critical'];
 
 interface Props {
   items: Telemetry[];
 }
 
-/** Altitude bar for each row in the current view — colored by status so a
- * critical entry reads instantly. Bars follow the page's filters/sort. */
+/** One bar per table row: height ∝ altitude (km), color = entry status.
+ * Follows the page's filters/sort so the view and the chart stay in sync. */
 export function TelemetryChart({ items }: Props) {
   if (items.length === 0) return null;
   const max = Math.max(...items.map((i) => i.altitude));
   const min = Math.min(...items.map((i) => i.altitude));
+  const present = STATUS_ORDER.filter((s) => items.some((i) => i.status === s));
   return (
     <View style={styles.panel} testID="telemetry-chart">
       <View style={styles.head}>
-        <Text style={styles.title}>ALTITUDE · CURRENT VIEW</Text>
+        <Text style={styles.title}>ALTITUDE (KM) PER ENTRY</Text>
         <Text style={styles.range}>
           {formatAltitude(min)} – {formatAltitude(max)}
         </Text>
@@ -27,6 +29,9 @@ export function TelemetryChart({ items }: Props) {
       <View style={styles.bars}>
         {items.map((item) => (
           <View key={item.id} style={styles.col}>
+            <Text style={styles.value} numberOfLines={1}>
+              {item.altitude.toFixed(0)}
+            </Text>
             <View
               style={[
                 styles.bar,
@@ -40,6 +45,14 @@ export function TelemetryChart({ items }: Props) {
             <Text style={styles.label} numberOfLines={1}>
               {item.satelliteId}
             </Text>
+          </View>
+        ))}
+      </View>
+      <View style={styles.legend}>
+        {present.map((s) => (
+          <View key={s} style={styles.legendItem}>
+            <View style={[styles.dot, { backgroundColor: theme.status[s] }]} />
+            <Text style={styles.legendText}>{s.toUpperCase()}</Text>
           </View>
         ))}
       </View>
@@ -66,11 +79,17 @@ const styles = StyleSheet.create({
   bars: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    height: CHART_HEIGHT + 14, // bar area + one-line satellite label
+    height: CHART_HEIGHT + 26, // bar area + value + satellite label
     marginTop: 10,
     gap: 4,
   },
   col: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
+  value: {
+    color: theme.colors.text,
+    fontSize: 9,
+    fontFamily: theme.mono as never,
+    marginBottom: 2,
+  },
   bar: { width: '70%', borderRadius: 2 },
   label: {
     color: theme.colors.muted,
@@ -80,4 +99,8 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     textAlign: 'center',
   },
+  legend: { flexDirection: 'row', gap: 14, marginTop: 8, justifyContent: 'flex-end' },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  legendText: { color: theme.colors.muted, fontSize: 9, fontWeight: '700', letterSpacing: 1 },
 });
