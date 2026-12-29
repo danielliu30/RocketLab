@@ -263,29 +263,35 @@ describe('TelemetryForm', () => {
 
 describe('TelemetryChart', () => {
   const items: Telemetry[] = [
-    { ...entry, id: 'a', altitude: 500, status: 'healthy' },
-    { ...entry, id: 'b', altitude: 1000, status: 'critical' },
+    { ...entry, id: 'a', satelliteId: 'SAT-001', altitude: 400, status: 'healthy' },
+    { ...entry, id: 'b', satelliteId: 'SAT-001', altitude: 600, status: 'healthy' },
+    { ...entry, id: 'c', satelliteId: 'SAT-001', altitude: 1000, status: 'critical' },
+    { ...entry, id: 'd', satelliteId: 'SAT-002', altitude: 700, status: 'degraded' },
   ];
 
-  it('renders a bar per row, tallest bar on the max altitude', () => {
+  it('renders one bar per satellite+status, averaged over the subset', () => {
     render(<TelemetryChart items={items} />);
     expect(screen.getByTestId('telemetry-chart')).toBeTruthy();
-    const a = screen.getByTestId('chart-bar-a');
-    const b = screen.getByTestId('chart-bar-b');
-    const height = (el: typeof a) => el.props.style[1].height;
-    expect(height(b)).toBeGreaterThan(height(a));
-  });
-
-  it('colors bars by status and shows the altitude range', () => {
-    render(<TelemetryChart items={items} />);
-    expect(screen.getByTestId('chart-bar-b').props.style[1].backgroundColor).toBe('#F31260');
-    expect(screen.getByText('500.0 km – 1000.0 km')).toBeTruthy();
-  });
-
-  it('labels each bar with its value and legends only present statuses', () => {
-    render(<TelemetryChart items={items} />);
+    // SAT-001 healthy avg = 500; SAT-001 critical avg = 1000 is the scale max.
+    expect(screen.getByTestId('chart-bar-SAT-001-healthy').props.style[1].height).toBeCloseTo(36);
+    expect(screen.getByTestId('chart-bar-SAT-001-critical').props.style[1].height).toBeCloseTo(72);
+    // The two healthy rows collapse into one averaged bar per cluster.
+    expect(screen.getAllByText('SAT-001')).toHaveLength(1);
     expect(screen.getByText('500')).toBeTruthy();
-    expect(screen.getByText('1000')).toBeTruthy();
+    expect(screen.getByText('700')).toBeTruthy();
+  });
+
+  it('colors bars by status and labels each cluster once', () => {
+    render(<TelemetryChart items={items} />);
+    const color = (id: string) => screen.getByTestId(id).props.style[1].backgroundColor;
+    expect(color('chart-bar-SAT-001-healthy')).toBe('#3ECF8E');
+    expect(color('chart-bar-SAT-001-critical')).toBe('#F31260');
+    expect(color('chart-bar-SAT-002-degraded')).toBe('#F5A524');
+    expect(screen.getByText('SAT-002')).toBeTruthy();
+  });
+
+  it('legends only present statuses', () => {
+    render(<TelemetryChart items={[items[0], items[2]]} />);
     expect(screen.getByText('HEALTHY')).toBeTruthy();
     expect(screen.getByText('CRITICAL')).toBeTruthy();
     expect(screen.queryByText('DEGRADED')).toBeNull();

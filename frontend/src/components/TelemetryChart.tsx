@@ -2,7 +2,6 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import type { Status, Telemetry } from '../api/types';
 import { theme } from '../theme/theme';
-import { formatAltitude } from '../utils/format';
 
 const CHART_HEIGHT = 72;
 const STATUS_ORDER: Status[] = ['healthy', 'degraded', 'critical'];
@@ -11,39 +10,71 @@ interface Props {
   items: Telemetry[];
 }
 
-/** One bar per table row: height ∝ altitude (km), color = entry status.
- * Follows the page's filters/sort so the view and the chart stay in sync. */
+interface StatusBar {
+  status: Status;
+  avg: number;
+  min: number;
+  max: number;
+}
+
+/** One cluster per satellite, one bar per status present: height ∝ that
+ * subset's average altitude (km), color = status. Follows the page's
+ * filters/sort so the view and the chart stay in sync. */
 export function TelemetryChart({ items }: Props) {
   if (items.length === 0) return null;
-  const max = Math.max(...items.map((i) => i.altitude));
-  const min = Math.min(...items.map((i) => i.altitude));
+
+  // First-occurrence order keeps clusters aligned with the table's sort.
+  const bySat = new Map<string, Telemetry[]>();
+  for (const item of items) {
+    const rows = bySat.get(item.satelliteId) ?? [];
+    rows.push(item);
+    bySat.set(item.satelliteId, rows);
+  }
+  const clusters = [...bySat.entries()].map(([satelliteId, rows]) => ({
+    satelliteId,
+    bars: STATUS_ORDER.map((status): StatusBar | null => {
+      const alts = rows.filter((r) => r.status === status).map((r) => r.altitude);
+      if (alts.length === 0) return null;
+      return {
+        status,
+        avg: alts.reduce((a, b) => a + b, 0) / alts.length,
+        min: Math.min(...alts),
+        max: Math.max(...alts),
+      };
+    }).filter((b): b is StatusBar => b !== null),
+  }));
+  const scale = Math.max(...clusters.flatMap((c) => c.bars.map((b) => b.avg)));
   const present = STATUS_ORDER.filter((s) => items.some((i) => i.status === s));
+
   return (
     <View style={styles.panel} testID="telemetry-chart">
       <View style={styles.head}>
-        <Text style={styles.title}>ALTITUDE (KM) PER ENTRY</Text>
-        <Text style={styles.range}>
-          {formatAltitude(min)} – {formatAltitude(max)}
-        </Text>
+        <Text style={styles.title}>AVG ALTITUDE (KM) · SATELLITE / STATUS</Text>
       </View>
       <View style={styles.bars}>
-        {items.map((item) => (
-          <View key={item.id} style={styles.col}>
-            <Text style={styles.value} numberOfLines={1}>
-              {item.altitude.toFixed(0)}
-            </Text>
-            <View
-              style={[
-                styles.bar,
-                {
-                  height: Math.max(2, (item.altitude / max) * CHART_HEIGHT),
-                  backgroundColor: theme.status[item.status],
-                },
-              ]}
-              testID={`chart-bar-${item.id}`}
-            />
+        {clusters.map((c) => (
+          <View key={c.satelliteId} style={styles.cluster}>
+            <View style={styles.clusterBars}>
+              {c.bars.map((b) => (
+                <View key={b.status} style={styles.col}>
+                  <Text style={styles.value} numberOfLines={1}>
+                    {b.avg.toFixed(0)}
+                  </Text>
+                  <View
+                    style={[
+                      styles.bar,
+                      {
+                        height: Math.max(2, (b.avg / scale) * CHART_HEIGHT),
+                        backgroundColor: theme.status[b.status],
+                      },
+                    ]}
+                    testID={`chart-bar-${c.satelliteId}-${b.status}`}
+                  />
+                </View>
+              ))}
+            </View>
             <Text style={styles.label} numberOfLines={1}>
-              {item.satelliteId}
+              {c.satelliteId}
             </Text>
           </View>
         ))}
@@ -75,7 +106,6 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
   },
   title: { color: theme.colors.muted, fontSize: 11, fontWeight: '700', letterSpacing: 1 },
-  range: { color: theme.colors.muted, fontSize: 11, fontFamily: theme.mono as never },
   bars: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -83,6 +113,8 @@ const styles = StyleSheet.create({
     marginTop: 10,
     gap: 4,
   },
+  cluster: { flex: 1, alignItems: 'stretch' },
+  clusterBars: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
   col: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
   value: {
     color: theme.colors.text,

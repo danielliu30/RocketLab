@@ -275,11 +275,19 @@ test('charts altitude for the visible rows and follows filters', async ({ page }
   await expect(chart).toBeVisible();
   const rows = page.locator('[data-testid^="row-"]');
   const bars = page.locator('[data-testid^="chart-bar-"]');
-  await expect(bars).toHaveCount(await rows.count());
+  // One bar per satellite+status pair among the visible rows.
+  const pairCount = async () =>
+    new Set(
+      (await rows.allInnerTexts()).map((t) => {
+        const cells = t.split('\n');
+        return `${cells[0]}|${cells[4]}`;
+      }),
+    ).size;
+  await expect(bars).toHaveCount(await pairCount());
   // Filter to critical only — the chart must shrink to just those bars.
   await page.getByTestId('filter-status-critical').click();
   await expect(page.getByText('SAT-001')).toHaveCount(0);
-  await expect(bars).toHaveCount(await rows.count());
+  await expect(bars).toHaveCount(await pairCount());
 });
 
 test('shows live metrics panel', async ({ page }) => {
