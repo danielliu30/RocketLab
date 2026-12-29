@@ -3,14 +3,17 @@ import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'rea
 
 import { ErrorBanner } from '../components/ErrorBanner';
 import { FilterBar } from '../components/FilterBar';
+import { MetricsPanel } from '../components/MetricsPanel';
 import { Spinner } from '../components/Spinner';
 import { TelemetryForm } from '../components/TelemetryForm';
 import { TelemetryTable } from '../components/TelemetryTable';
+import { useMetrics } from '../state/useMetrics';
 import { useTelemetry } from '../state/useTelemetry';
 import { theme } from '../theme/theme';
 
 export function DashboardScreen() {
   const tl = useTelemetry();
+  const metrics = useMetrics();
   const { state, sorted } = tl;
   const [dismissed, setDismissed] = useState(false);
   const maxPage = Math.max(1, Math.ceil(state.total / state.pageSize));
@@ -28,6 +31,8 @@ export function DashboardScreen() {
           {error ? (
             <ErrorBanner message={error} onDismiss={() => setDismissed(true)} />
           ) : null}
+
+          <MetricsPanel metrics={metrics} />
 
           <FilterBar
             satelliteId={state.filters.satelliteId}
