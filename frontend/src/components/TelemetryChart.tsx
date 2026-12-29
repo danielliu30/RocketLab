@@ -130,10 +130,10 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     height: CHART_HEIGHT + 26, // bar area + value + satellite label
     marginTop: 10,
-    gap: 4,
+    gap: 16,
   },
   cluster: { flex: 1, alignItems: 'stretch' },
-  clusterBars: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
+  clusterBars: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 1 },
   col: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
   tip: {
     position: 'absolute',
@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
     fontFamily: theme.mono as never,
     marginBottom: 2,
   },
-  bar: { width: '70%', borderRadius: 2 },
+  bar: { width: '90%', borderRadius: 2 },
   label: {
     color: theme.colors.muted,
     fontSize: 8,
