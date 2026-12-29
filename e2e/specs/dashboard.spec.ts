@@ -50,3 +50,10 @@ test('shows error banner when the API is unreachable', async ({ page }) => {
   await page.reload();
   await expect(page.getByTestId('error-banner')).toBeVisible();
 });
+
+test('filters by satellite ID search', async ({ page }) => {
+  await page.getByTestId('filter-satellite').fill('SAT-003');
+  await expect(page.getByText('SAT-003').first()).toBeVisible();
+  await expect(page.getByText('SAT-001')).toHaveCount(0);
+});
+
