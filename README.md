@@ -190,5 +190,8 @@ Change policy:
 
 All backend knobs are env vars (see `backend/app/config.py`): `DB_PATH`, `SEED`,
 `RATE_LIMIT_PER_SEC`, `RATE_LIMIT_BURST`, `MAX_IN_FLIGHT`, `REQUEST_TIMEOUT_S`,
-`MAX_BODY_BYTES`, `MAX_PAGE_SIZE`, `WEBHOOK_URL`, `RELAY_*`, `CORS_ORIGINS`.
+`MAX_BODY_BYTES`, `MAX_PAGE_SIZE`, `WEBHOOK_URL`, `RELAY_*`, `CORS_ORIGINS`,
+`TRUSTED_PROXIES` (comma-sep peer IPs whose `X-Forwarded-For` is honored by the
+rate limiter; `*` = trust any peer — compose sets it since traffic arrives via
+the NAT gateway).
 Frontend: `EXPO_PUBLIC_API_URL` (default `http://localhost:8000`).
