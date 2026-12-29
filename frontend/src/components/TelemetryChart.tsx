@@ -56,7 +56,7 @@ export function TelemetryChart({ items }: Props) {
       </View>
       <View style={styles.bars}>
         {clusters.map((c) => (
-          <View key={c.satelliteId} style={[styles.cluster, { flexGrow: c.bars.length }]}>
+          <View key={c.satelliteId} style={styles.cluster}>
             <View style={styles.clusterBars}>
               {c.bars.map((b) => {
                 const key = `${c.satelliteId}-${b.status}`;
@@ -133,8 +133,14 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   cluster: { flex: 1, alignItems: 'stretch' },
-  clusterBars: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 1 },
-  col: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
+  clusterBars: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 1,
+  },
+  col: { width: 26, alignItems: 'center', justifyContent: 'flex-end' },
   tip: {
     position: 'absolute',
     top: -2,
@@ -154,7 +160,7 @@ const styles = StyleSheet.create({
     fontFamily: theme.mono as never,
     marginBottom: 2,
   },
-  bar: { width: '90%', borderRadius: 2 },
+  bar: { width: '80%', borderRadius: 2 },
   label: {
     color: theme.colors.muted,
     fontSize: 8,
