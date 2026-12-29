@@ -1,0 +1,42 @@
+import { STATUSES, type Status } from '../api/types';
+
+export interface FormInput {
+  satelliteId: string;
+  timestamp: string;
+  altitude: string;
+  velocity: string;
+  status: string;
+}
+
+export type FormErrors = Partial<Record<keyof FormInput, string>>;
+
+const TZ_SUFFIX = /(Z|[+-]\d{2}:?\d{2})$/i;
+
+export function validateEntry(input: FormInput): FormErrors {
+  const errors: FormErrors = {};
+
+  if (!input.satelliteId.trim()) errors.satelliteId = 'Satellite ID is required';
+
+  const ts = input.timestamp.trim();
+  if (!ts) {
+    errors.timestamp = 'Timestamp is required';
+  } else if (!TZ_SUFFIX.test(ts) || Number.isNaN(Date.parse(ts))) {
+    errors.timestamp = 'Use ISO 8601 with timezone, e.g. 2026-12-28T12:00:00Z';
+  }
+
+  const altitude = Number(input.altitude);
+  if (!input.altitude.trim()) errors.altitude = 'Altitude is required';
+  else if (!Number.isFinite(altitude) || altitude <= 0) errors.altitude = 'Must be a positive number';
+
+  const velocity = Number(input.velocity);
+  if (!input.velocity.trim()) errors.velocity = 'Velocity is required';
+  else if (!Number.isFinite(velocity) || velocity <= 0) errors.velocity = 'Must be a positive number';
+
+  if (!STATUSES.includes(input.status as Status)) errors.status = 'Pick a health status';
+
+  return errors;
+}
+
+export function isValid(errors: FormErrors): boolean {
+  return Object.keys(errors).length === 0;
+}
