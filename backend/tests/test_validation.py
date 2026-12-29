@@ -1,0 +1,43 @@
+"""422s on malformed input; page_size clamp."""
+
+import pytest
+
+from tests.conftest import ENTRY
+
+
+@pytest.mark.parametrize("patch", [
+    {"timestamp": "not-a-date"},
+    {"timestamp": "2026-12-28T12:00:00"},      # naive, no timezone
+    {"altitude": 0},
+    {"altitude": -5},
+    {"velocity": 0},
+    {"velocity": -1},
+    {"status": "flying"},
+    {"satelliteId": ""},
+])
+async def test_invalid_body_422(client, patch):
+    resp = await client.post("/telemetry", json={**ENTRY, **patch})
+    assert resp.status_code == 422, resp.text
+    # Nothing persisted.
+    assert (await client.get("/telemetry")).json()["total"] == 0
+
+
+async def test_missing_field_422(client):
+    body = {k: v for k, v in ENTRY.items() if k != "velocity"}
+    assert (await client.post("/telemetry", json=body)).status_code == 422
+
+
+async def test_page_size_clamped(client):
+    resp = await client.get("/telemetry", params={"page_size": 100000})
+    assert resp.status_code == 200
+    assert resp.json()["page_size"] <= 100
+
+
+async def test_page_must_be_positive(client):
+    resp = await client.get("/telemetry", params={"page": 0})
+    assert resp.status_code == 422
+
+
+async def test_invalid_status_filter_422(client):
+    resp = await client.get("/telemetry", params={"status": "bogus"})
+    assert resp.status_code == 422
