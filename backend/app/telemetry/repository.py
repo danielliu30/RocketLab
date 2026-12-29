@@ -18,6 +18,19 @@ def _escape_like(value: str) -> str:
     return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+# Whitelist: the query param name maps to a fixed column + direction, never
+# interpolated raw. `id` is appended as a stable tiebreak for pagination.
+SORT_ORDERS = {
+    "timestamp": "timestamp ASC",
+    "-timestamp": "timestamp DESC",
+    "altitude": "altitude ASC",
+    "-altitude": "altitude DESC",
+    "velocity": "velocity ASC",
+    "-velocity": "velocity DESC",
+}
+DEFAULT_SORT = "-timestamp"
+
+
 class TelemetryRepository:
     def __init__(self, conn: aiosqlite.Connection) -> None:
         self._conn = conn
@@ -46,6 +59,7 @@ class TelemetryRepository:
         status: str | None,
         page: int,
         page_size: int,
+        sort: str = DEFAULT_SORT,
     ) -> tuple[list[sqlite3.Row], int]:
         where, params = [], []
         if satellite_id:
@@ -66,9 +80,10 @@ class TelemetryRepository:
             )
             total = (await cur.fetchone())["n"]
 
+            order = SORT_ORDERS.get(sort, SORT_ORDERS[DEFAULT_SORT])
             cur = await self._conn.execute(
                 f"SELECT * FROM telemetry {clause}"
-                " ORDER BY timestamp DESC, id LIMIT ? OFFSET ?",
+                f" ORDER BY {order}, id LIMIT ? OFFSET ?",
                 (*params, page_size, (page - 1) * page_size),
             )
             return list(await cur.fetchall()), total

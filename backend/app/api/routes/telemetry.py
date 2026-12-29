@@ -3,6 +3,8 @@
 response_model is declared everywhere so the generated OpenAPI spec is the
 real contract and FastAPI validates what we serialize."""
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Query, Request, Response
 
 from app.api.deps import get_repo, get_service, get_settings
@@ -12,12 +14,18 @@ from app.telemetry.models import Status, Telemetry, TelemetryCreate, TelemetryPa
 router = APIRouter()
 
 
+SortParam = Literal[
+    "-timestamp", "timestamp", "-altitude", "altitude", "-velocity", "velocity"
+]
+
+
 @router.get("/telemetry", response_model=TelemetryPage)
 async def list_telemetry(
     request: Request,
     response: Response,
     satelliteId: str | None = None,
     status: Status | None = None,
+    sort: SortParam = "-timestamp",
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1),
     service=Depends(get_service),
@@ -27,6 +35,7 @@ async def list_telemetry(
     query = {
         "satellite_id": satelliteId,
         "status": status,
+        "sort": sort,
         "page": page,
         "page_size": page_size,
     }

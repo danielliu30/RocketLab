@@ -265,6 +265,24 @@
           },
           {
             "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "-timestamp",
+              "enum": [
+                "-timestamp",
+                "timestamp",
+                "-altitude",
+                "altitude",
+                "-velocity",
+                "velocity"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {

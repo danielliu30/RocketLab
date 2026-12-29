@@ -71,6 +71,7 @@ class TelemetryService:
         status: str | None,
         page: int,
         page_size: int,
+        sort: str,
     ) -> TelemetryPage:
         key = self._cache.key_for(
             {
@@ -78,13 +79,16 @@ class TelemetryService:
                 "status": status,
                 "page": page,
                 "page_size": page_size,
+                "sort": sort,
             }
         )
         cached = self._cache.get(key)
         if cached is not None:
             return TelemetryPage.model_validate_json(cached)
 
-        rows, total = await self._repo.list_page(satellite_id, status, page, page_size)
+        rows, total = await self._repo.list_page(
+            satellite_id, status, page, page_size, sort
+        )
         result = TelemetryPage(
             items=[_to_model(r) for r in rows],
             total=total,

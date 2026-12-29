@@ -56,6 +56,22 @@ async def test_list_and_filters(client):
     assert resp.json()["total"] == 0
 
 
+async def test_sort_param_orders_server_side(client):
+    for i, alt in enumerate([300.0, 100.0, 200.0]):
+        await client.post("/telemetry", json={
+            **ENTRY, "altitude": alt,
+            "timestamp": f"2026-12-28T12:0{i}:00Z",
+        })
+
+    asc = (await client.get("/telemetry", params={"sort": "altitude"})).json()
+    assert [r["altitude"] for r in asc["items"]] == [100.0, 200.0, 300.0]
+    desc = (await client.get("/telemetry", params={"sort": "-velocity"})).json()
+    assert [r["velocity"] for r in desc["items"]] == [7.5, 7.5, 7.5]
+    # Unknown sort values are rejected, not silently ignored or injected.
+    bad = await client.get("/telemetry", params={"sort": "id; DROP TABLE"})
+    assert bad.status_code == 422
+
+
 async def test_pagination(client):
     for i in range(7):
         await client.post("/telemetry", json={
