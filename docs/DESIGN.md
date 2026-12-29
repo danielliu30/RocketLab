@@ -46,7 +46,7 @@ only (not the queue wait).
 | `db/seed.py` | `INSERT OR IGNORE` seed rows — idempotent |
 
 Boundaries: routes never touch SQL, repository never touches HTTP, service
-never touches either transport directly — that's the seam the 45 unit/API
+never touches either transport directly — that's the seam the 57 unit/API
 tests target.
 
 ## Frontend (`frontend/src/`)

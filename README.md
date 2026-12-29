@@ -16,7 +16,7 @@ filter, add, and delete entries. Component-by-component breakdown: [docs/DESIGN.
 
 ```
 RocketLab/
-├── Makefile          # one entry point: setup, dev, test, smoke, e2e, load
+├── Makefile          # one entry point: setup, dev, lint, test, smoke, e2e, demo, load
 ├── docker-compose.yml
 ├── backend/
 │   ├── openapi.json         # frozen API contract (see "API contract")
@@ -24,7 +24,7 @@ RocketLab/
 │   │   ├── main.py            # app factory: lifespan + middleware wiring
 │   │   ├── config.py          # every tunable via env
 │   │   ├── api/routes/        # telemetry, healthz, metrics endpoints
-│   │   ├── core/              # errors, idempotency, middleware
+│   │   ├── core/              # errors, middleware (rate limit, concurrency, timeout, metrics)
 │   │   ├── db/                # connection, schema.sql, seed
 │   │   └── telemetry/         # models, repository, service, outbox, cache
 │   └── tests/                 # pytest per concern: api, validation, dedup,
@@ -65,7 +65,7 @@ make dev-web        # expo web on :8081
 ## Testing
 
 ```bash
-make lint           # ruff
+make lint           # ruff check + ruff format --check + prettier --check
 make test           # lint + backend pytest + frontend tsc + jest
 make smoke          # curl CRUD round-trip; BASE_URL=http://host:port to target elsewhere
 make e2e            # needs the compose stack up; Playwright drives the real UI
