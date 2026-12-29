@@ -12,6 +12,9 @@ CREATE TABLE IF NOT EXISTS telemetry (
 CREATE INDEX IF NOT EXISTS idx_telemetry_satellite ON telemetry(satellite_id);
 CREATE INDEX IF NOT EXISTS idx_telemetry_status ON telemetry(status);
 CREATE INDEX IF NOT EXISTS idx_telemetry_ts ON telemetry(timestamp);
+-- Sort params get indexes so ORDER BY doesn't full-scan: altitude, velocity.
+CREATE INDEX IF NOT EXISTS idx_telemetry_altitude ON telemetry(altitude);
+CREATE INDEX IF NOT EXISTS idx_telemetry_velocity ON telemetry(velocity);
 
 CREATE TABLE IF NOT EXISTS idempotency_keys (
     key TEXT PRIMARY KEY,
