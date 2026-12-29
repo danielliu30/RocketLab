@@ -14,7 +14,7 @@ type UploadOutcome = UploadResult | { error: string };
 
 interface Props {
   submitting: boolean;
-  onSubmit: (payload: TelemetryCreate) => Promise<void>;
+  onSubmit: (payload: TelemetryCreate) => Promise<string | null>;
   onUpload?: (csv: string) => Promise<UploadOutcome>;
 }
 
@@ -71,6 +71,7 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState<FormInput>(EMPTY);
   const [errors, setErrors] = useState<FormErrors>({});
+  const [submitError, setSubmitError] = useState('');
   const [uploadNote, setUploadNote] = useState<{ text: string; isError: boolean } | null>(null);
   // Entry-unit selectors — the wire contract stores canonical km / km/s;
   // picked units convert at submit time, nothing else changes.
@@ -105,7 +106,7 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
     const found = validateEntry(input);
     setErrors(found);
     if (!isValid(found)) return;
-    await onSubmit({
+    const failed = await onSubmit({
       satelliteId: input.satelliteId.trim(),
       timestamp: new Date(input.timestamp.trim()).toISOString(),
       // Convert the picked entry unit to canonical km / km/s before POST.
@@ -114,7 +115,12 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
         Number(input.velocity) * (velUnit === 'ms' ? 0.001 : velUnit === 'mph' ? 0.44704 : 1),
       status: input.status as Status,
     });
+    if (failed) {
+      setSubmitError(failed);
+      return;
+    }
     setInput(EMPTY);
+    setSubmitError('');
     setOpen(false);
   };
 
@@ -262,12 +268,18 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
         })}
       </View>
       {errors.status ? <Text style={styles.errorText}>{errors.status}</Text> : null}
+      {submitError ? (
+        <Text style={styles.errorText} testID="submit-error">
+          {submitError}
+        </Text>
+      ) : null}
       <View style={styles.actions}>
         <Pressable
           style={styles.cancel}
           onPress={() => {
             setOpen(false);
             setErrors({});
+            setSubmitError('');
           }}
         >
           <Text style={styles.cancelText}>CANCEL</Text>

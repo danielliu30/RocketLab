@@ -140,6 +140,21 @@ describe('TelemetryForm', () => {
     );
   });
 
+  it('keeps the form open with its values when the submit fails', async () => {
+    const onSubmit = jest.fn().mockResolvedValue('conflict: duplicate entry');
+    render(<TelemetryForm submitting={false} onSubmit={onSubmit} />);
+    fireEvent.press(screen.getByTestId('open-form'));
+    fireEvent.changeText(screen.getByTestId('field-satelliteId'), 'SAT-DUP');
+    fireEvent.changeText(screen.getByTestId('field-timestamp'), '2026-12-28T12:00:00Z');
+    fireEvent.changeText(screen.getByTestId('field-altitude'), '550');
+    fireEvent.changeText(screen.getByTestId('field-velocity'), '7.6');
+    fireEvent.press(screen.getByTestId('form-status-healthy'));
+    fireEvent.press(screen.getByTestId('submit-entry'));
+    await screen.findByText('conflict: duplicate entry');
+    expect(screen.getByTestId('field-satelliteId').props.value).toBe('SAT-DUP');
+    expect(screen.queryByTestId('open-form')).toBeNull();
+  });
+
   it('strips non-numeric input from altitude/velocity fields', () => {
     render(<TelemetryForm submitting={false} onSubmit={jest.fn()} />);
     fireEvent.press(screen.getByTestId('open-form'));

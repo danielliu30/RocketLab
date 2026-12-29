@@ -123,8 +123,10 @@ export function useTelemetry() {
         await api.createTelemetry(payload);
         dispatch({ type: 'submitting', submitting: false });
         await refresh();
+        return null;
       } catch (err) {
         dispatch({ type: 'failed', error: message(err) });
+        return message(err);
       }
     },
     [refresh],
