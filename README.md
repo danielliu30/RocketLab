@@ -54,6 +54,9 @@ docker compose up -d --build
 docker compose down
 ```
 
+First boot seeds 10 telemetry rows (`SEED=1`, idempotent `INSERT OR IGNORE`)
+so the dashboard isn't empty — set `SEED=0` to start with a clean table.
+
 ### Local dev
 
 ```bash
