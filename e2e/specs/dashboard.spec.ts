@@ -128,6 +128,121 @@ test('paginates to the next page', async ({ page, request }) => {
   await expect(page.getByText('PAGE 1 OF')).toBeVisible();
 });
 
+test('keeps the form open with its values when the server rejects a submit', async ({ page }) => {
+  // Force the POST to fail — the form must not silently discard typed input.
+  await page.route('**/telemetry', (route) => {
+    if (route.request().method() === 'POST') {
+      void route.fulfill({ status: 422, json: { detail: 'rejected by server' } });
+    } else {
+      void route.continue();
+    }
+  });
+  await page.getByTestId('open-form').click();
+  await page.getByTestId('field-satelliteId').fill('SAT-FAIL');
+  await page.getByTestId('field-timestamp').fill('2026-12-28T20:00:00Z');
+  await page.getByTestId('field-altitude').fill('480.5');
+  await page.getByTestId('field-velocity').fill('7.4');
+  await page.getByTestId('form-status-healthy').click();
+  await page.getByTestId('submit-entry').click();
+  await expect(page.getByTestId('submit-error')).toHaveText('rejected by server');
+  await expect(page.getByTestId('field-satelliteId')).toHaveValue('SAT-FAIL');
+  await expect(page.getByTestId('telemetry-form')).toBeVisible();
+});
+
+test('debounces filter keystrokes into a single list request', async ({ page }) => {
+  let filtered = 0;
+  page.on('request', (req) => {
+    if (req.url().includes('/telemetry?') && req.url().includes('satelliteId=')) {
+      filtered += 1;
+    }
+  });
+  const field = page.getByTestId('filter-satellite');
+  for (const ch of 'SAT-003') {
+    await field.pressSequentially(ch, { delay: 40 });
+  }
+  await expect(page.getByText('SAT-003').first()).toBeVisible();
+  await expect(page.getByText('SAT-001')).toHaveCount(0);
+  expect(filtered).toBe(1);
+});
+
+test('cancelled delete keeps the row', async ({ page }) => {
+  const deleteButtons = page.locator('[data-testid^="delete-"]');
+  const first = await deleteButtons.first().getAttribute('data-testid');
+  const id = first!.replace('delete-', '');
+  page.on('dialog', (d) => d.dismiss());
+  await deleteButtons.first().click();
+  await expect(page.getByTestId(`delete-${id}`)).toBeVisible();
+});
+
+test('clamps back to the last page when a delete empties the current one', async ({
+  page,
+  request,
+}) => {
+  // Seed until the table's last page holds exactly one row (total % 10 == 1),
+  // so deleting that row strands an empty page and the clamp must fire.
+  const toAdd = 11 - (snapshot.length % 10);
+  for (let i = 0; i < toAdd; i++) {
+    const res = await request.post(`${API}/telemetry`, {
+      data: {
+        satelliteId: 'SAT-CLAMP',
+        timestamp: `2026-12-28T${10 + i}:00:00Z`,
+        altitude: 500 + i,
+        velocity: 7.5,
+        status: 'healthy',
+      },
+    });
+    expect([200, 201]).toContain(res.status());
+  }
+  const lastPage = Math.ceil((snapshot.length + toAdd) / 10);
+  await page.reload();
+  for (let i = 1; i < lastPage; i++) {
+    await page.getByTestId('page-next').click();
+  }
+  await expect(page.getByText(`PAGE ${lastPage} OF ${lastPage}`)).toBeVisible();
+  await expect(page.locator('[data-testid^="delete-"]')).toHaveCount(1);
+  page.on('dialog', (d) => d.accept());
+  await page.locator('[data-testid^="delete-"]').first().click();
+  await expect(page.getByText(`PAGE ${lastPage - 1} OF ${lastPage - 1}`)).toBeVisible();
+});
+
+test('uploads a CSV and reports created and failed results', async ({ page }) => {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId('upload-csv').click();
+  await (await chooser).setFiles('../samples/telemetry-batch.csv');
+  await expect(page.getByTestId('upload-note')).toHaveText('3 CREATED · 0 REPLAYED');
+  await expect(page.getByText('SAT-BULK-1').first()).toBeVisible();
+
+  const bad = page.waitForEvent('filechooser');
+  await page.getByTestId('upload-csv').click();
+  await (
+    await bad
+  ).setFiles({
+    name: 'bad.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('satelliteId,timestamp,altitude,velocity,status\nS1,x,1,2,healthy\n'),
+  });
+  await expect(page.getByTestId('upload-note')).toContainText('UPLOAD FAILED');
+});
+
+test('timestamp picker enters UTC and NOW fills an instant', async ({ page }) => {
+  await page.getByTestId('open-form').click();
+  await expect(page.getByText('PICKER + NOW ENTER UTC · STORED AS …Z')).toBeVisible();
+  await page.getByTestId('ts-now').click();
+  await expect(page.getByTestId('field-timestamp')).toHaveValue(/T\d{2}:\d{2}:\d{2}\.\d{3}Z/);
+});
+
+test('metrics count batch posts under their own route', async ({ request }) => {
+  const csv =
+    'satelliteId,timestamp,altitude,velocity,status\nSAT-MET,2026-12-30T00:00:00Z,500,7.5,healthy\n';
+  const res = await request.post(`${API}/telemetry/batch`, {
+    headers: { 'Content-Type': 'text/csv' },
+    data: csv,
+  });
+  expect(res.status()).toBe(200);
+  const metrics = await (await request.get(`${API}/metrics`)).json();
+  expect(metrics.requests_by_route['/telemetry/batch']).toBeGreaterThanOrEqual(1);
+});
+
 test('shows live metrics panel', async ({ page }) => {
   const panel = page.getByTestId('metrics-panel');
   await expect(panel).toBeVisible();
