@@ -1,4 +1,4 @@
-export type SortKey = 'timestamp' | 'altitude' | 'velocity';
+export type SortKey = 'timestamp' | 'altitude' | 'velocity' | 'satelliteId' | 'status';
 export type SortDir = 'asc' | 'desc';
 
 export function nextSort(
