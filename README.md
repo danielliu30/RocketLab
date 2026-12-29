@@ -74,8 +74,8 @@ make test-all       # test + smoke
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/telemetry` | `?satelliteId&status&page&page_size` → `{items,total,page,page_size}`; `ETag`/`304` |
-| POST | `/telemetry` | 201 created; 200 + `X-Idempotent-Replay` on natural-key duplicate |
+| GET | `/telemetry` | `?satelliteId&status&sort&page&page_size` → `{items,total,page,page_size}`; `ETag`/`304` |
+| POST | `/telemetry` | 201 created; 200 + `X-Idempotent-Replay` on natural-key duplicate; 409 while a same-key request is still in flight |
 | GET | `/telemetry/{id}` | 200 / 404 |
 | DELETE | `/telemetry/{id}` | 204 / 404 |
 | GET | `/healthz` | liveness; exempt from rate limiting and metrics |
@@ -171,6 +171,11 @@ Change policy:
 - `id` is server-assigned (uuid4); `createdAt` is server time.
 - `timestamp` must be timezone-aware ISO 8601 (`Z` or `±hh:mm`); normalized to UTC.
 - `page_size` is clamped to `max_page_size` (100) rather than rejected.
+- `satelliteId` filters as an escaped substring match (the UI exposes free-text
+  search); `status` is exact.
+- `sort` accepts `timestamp`/`altitude`/`velocity`, `-`-prefixed for descending
+  (default `-timestamp`); anything else is a 422. Sorting is server-side so it
+  orders the whole result set, not just the loaded page.
 - No auth — per the spec. A real deployment would add at least an API key on
   POST/DELETE (see Risks).
 - Outbox delivery is at-least-once; the default sink is a no-op until
@@ -180,6 +185,11 @@ Change policy:
 
 - SQLite has a single writer — writes serialize; fine here, Postgres is the
   upgrade path (schema is already constraint-based).
+- A `504` response means the request *may* have been applied — cancellation
+  doesn't guarantee rollback. Retry safely via natural-key dedup or an
+  `Idempotency-Key`.
+- `COUNT(*)` + `OFFSET` pagination reads scan per query — fine at this size;
+  at scale, keyset (cursor) pagination is the upgrade path.
 - Rate limiter, cache, and the relay are in-process — a multi-replica deploy
   needs Redis/a claim-lease on outbox rows.
 - No authentication/authorization on the API.

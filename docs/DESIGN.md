@@ -65,12 +65,13 @@ tests target.
 | `components/StatusBadge.tsx` | healthy/degraded/critical pill |
 | `components/ErrorBanner.tsx`, `Spinner.tsx` | Error surface + loading state |
 | `theme/theme.ts` | Mission-control tokens: surfaces, hairlines, status colors, mono font |
-| `utils/` | `sort` (immutable column sort + direction toggle), `validate` (form rules mirroring API), `format` (units, timestamps) |
+| `utils/` | `sort` (column-direction toggle state), `validate` (form rules mirroring API), `format` (units, timestamps) |
 
 State flow is one-directional: components dispatch intent
 (`setFilters`/`addEntry`/`removeEntry`) → `useTelemetry` mutates via the API
 client → `refresh()` reloads the page slice → reducer updates → components
-re-render. Sorting is client-side over the current page.
+re-render. Sorting is a `?sort=` query param — the API orders the whole result
+set, so a header click triggers a refetch rather than reordering the page.
 
 ## Shared contracts
 
