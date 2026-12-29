@@ -63,7 +63,7 @@ async def create_telemetry(
     repo=Depends(get_repo),
 ):
     # Claim the key before doing any work: concurrent requests with the same
-    # key can't both check-then-act — the INSERT OR IGNORE decides one owner.
+    # key can't both check-then-act — the ON CONFLICT insert decides one owner.
     key = request.headers.get("idempotency-key")
     claimed = False
     if key:

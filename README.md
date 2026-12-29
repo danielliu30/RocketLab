@@ -33,7 +33,7 @@ RocketLab/
 ├── frontend/
 │   └── src/
 │       ├── api/               # retrying fetch client + types
-│       ├── components/        # table, filters, form, badge, banner, spinner, metrics panel
+│       ├── components/        # table, altitude chart, filters, form, badge, banner, spinner, metrics panel
 │       ├── screens/           # DashboardScreen
 │       ├── state/             # useTelemetry + useMetrics hooks
 │       ├── theme/             # mission-control design tokens

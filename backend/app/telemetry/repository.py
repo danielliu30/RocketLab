@@ -260,9 +260,9 @@ class TelemetryRepository:
         False means the key is in flight (status_code=0) or already stored."""
         async with self.write_lock:
             cur = await self._conn.execute(
-                "INSERT OR IGNORE INTO idempotency_keys"
+                "INSERT INTO idempotency_keys"
                 " (key, response_json, status_code, created_at)"
-                " VALUES (?, '', 0, ?)",
+                " VALUES (?, '', 0, ?) ON CONFLICT(key) DO NOTHING",
                 (key, _now()),
             )
             await self._conn.commit()
