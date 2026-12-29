@@ -1,0 +1,31 @@
+services:
+  api:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      DB_PATH: /srv/data/telemetry.db
+      SEED: "1"
+      CORS_ORIGINS: http://localhost:8088,http://localhost:8081
+      # WEBHOOK_URL: http://your-consumer/hook   # optional outbox sink
+    volumes:
+      - telemetry-data:/srv/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        EXPO_PUBLIC_API_URL: http://localhost:8000
+    ports:
+      - "8088:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  telemetry-data:
