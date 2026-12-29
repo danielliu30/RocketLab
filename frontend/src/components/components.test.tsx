@@ -103,8 +103,12 @@ describe('TelemetryTable', () => {
       />,
     );
     fireEvent.press(getByTestId('sort-altitude'));
+    fireEvent.press(getByTestId('sort-satelliteId'));
+    fireEvent.press(getByTestId('sort-status'));
     fireEvent.press(getByTestId('delete-t1'));
     expect(onSort).toHaveBeenCalledWith('altitude');
+    expect(onSort).toHaveBeenCalledWith('satelliteId');
+    expect(onSort).toHaveBeenCalledWith('status');
     expect(onDelete).toHaveBeenCalledWith('t1');
   });
 });

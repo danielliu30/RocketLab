@@ -52,7 +52,13 @@ export function TelemetryTable({ items, sortKey, sortDir, onSort, onDelete }: Pr
   return (
     <View style={styles.table}>
       <View style={[styles.row, styles.header]}>
-        <Text style={[styles.cell, styles.headerText]}>SATELLITE ID</Text>
+        <SortHeader
+          label="SATELLITE ID"
+          sortKey="satelliteId"
+          activeKey={sortKey}
+          dir={sortDir}
+          onSort={onSort}
+        />
         <SortHeader
           label="TIMESTAMP"
           sortKey="timestamp"
@@ -74,7 +80,13 @@ export function TelemetryTable({ items, sortKey, sortDir, onSort, onDelete }: Pr
           dir={sortDir}
           onSort={onSort}
         />
-        <Text style={[styles.cell, styles.headerText]}>STATUS</Text>
+        <SortHeader
+          label="STATUS"
+          sortKey="status"
+          activeKey={sortKey}
+          dir={sortDir}
+          onSort={onSort}
+        />
         <View style={styles.delete} />
       </View>
       {items.length === 0 ? (
@@ -107,7 +119,6 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.panelAlt,
     paddingVertical: 8,
   },
-  headerText: { color: theme.colors.muted, fontSize: 11, fontWeight: '700', letterSpacing: 1 },
   cell: { flex: 1, color: theme.colors.text, fontSize: 13 },
   mono: { fontFamily: theme.mono as never },
   delete: { width: 36, alignItems: 'center' },
