@@ -17,6 +17,7 @@
       "Telemetry": {
         "properties": {
           "altitude": {
+            "exclusiveMaximum": 1000000000000000.0,
             "exclusiveMinimum": 0.0,
             "title": "Altitude",
             "type": "number"
@@ -51,6 +52,7 @@
             "type": "string"
           },
           "velocity": {
+            "exclusiveMaximum": 1000000000000000.0,
             "exclusiveMinimum": 0.0,
             "title": "Velocity",
             "type": "number"
@@ -97,6 +99,7 @@
       "TelemetryCreate": {
         "properties": {
           "altitude": {
+            "exclusiveMaximum": 1000000000000000.0,
             "exclusiveMinimum": 0.0,
             "title": "Altitude",
             "type": "number"
@@ -122,6 +125,7 @@
             "type": "string"
           },
           "velocity": {
+            "exclusiveMaximum": 1000000000000000.0,
             "exclusiveMinimum": 0.0,
             "title": "Velocity",
             "type": "number"

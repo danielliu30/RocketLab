@@ -13,9 +13,20 @@ STATUSES = ("healthy", "degraded", "critical")
 class TelemetryCreate(BaseModel):
     satelliteId: str = Field(min_length=1, max_length=64)
     timestamp: datetime
-    altitude: float = Field(gt=0)
-    velocity: float = Field(gt=0)
+    # Bounded + finite: "1e999" would otherwise parse to inf, pass gt=0, and
+    # serialize back as bare `Infinity` — invalid JSON on the way out.
+    altitude: float = Field(gt=0, lt=1e15, allow_inf_nan=False)
+    velocity: float = Field(gt=0, lt=1e15, allow_inf_nan=False)
     status: Status
+
+    @field_validator("satelliteId")
+    @classmethod
+    def _no_control_chars(cls, v: str) -> str:
+        # NUL/newlines in a free-text id corrupt CSV exports and make the
+        # natural key unrepresentable — reject, don't sanitize.
+        if any(ord(c) < 0x20 or ord(c) == 0x7F for c in v):
+            raise ValueError("satelliteId must not contain control characters")
+        return v
 
     @field_validator("timestamp")
     @classmethod

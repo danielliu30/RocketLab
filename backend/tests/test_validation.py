@@ -53,3 +53,22 @@ async def test_page_must_be_positive(client):
 async def test_invalid_status_filter_422(client):
     resp = await client.get("/telemetry", params={"status": "bogus"})
     assert resp.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"altitude": "1e999"},  # inf — must not pass gt=0
+        {"velocity": "1e999"},
+        {"altitude": "nan"},
+        {"altitude": "inf"},
+        {"altitude": 1e15},  # over bound
+        {"satelliteId": "SAT\x00EVIL"},
+        {"satelliteId": "SAT\nEVIL"},
+        {"satelliteId": "SAT\x7fEVIL"},
+    ],
+)
+async def test_strict_input_validation(client, patch):
+    resp = await client.post("/telemetry", json={**ENTRY, **patch})
+    assert resp.status_code == 422, resp.text
+    assert (await client.get("/telemetry")).json()["total"] == 0
