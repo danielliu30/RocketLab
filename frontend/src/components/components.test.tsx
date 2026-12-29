@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { Metrics, Telemetry } from '../api/types';
 import { MetricsPanel } from './MetricsPanel';
@@ -182,5 +182,31 @@ describe('TelemetryForm', () => {
     expect(screen.getByTestId('upload-csv')).toBeTruthy();
     render(<TelemetryForm submitting={false} onSubmit={jest.fn()} />);
     expect(screen.queryByTestId('upload-csv')).toBeNull();
+  });
+
+  it.each([
+    [{ created: 3, replayed: 1 }, '3 CREATED · 1 REPLAYED'],
+    [{ error: 'line 2: bad row' }, 'UPLOAD FAILED — line 2: bad row'],
+  ])('upload note shows %j', async (outcome, expected) => {
+    let picker: any;
+    const realDoc = (globalThis as any).document;
+    (globalThis as any).document = {
+      createElement: () => (picker = { files: [], click: jest.fn() }),
+    };
+    try {
+      render(
+        <TelemetryForm
+          submitting={false}
+          onSubmit={jest.fn()}
+          onUpload={jest.fn().mockResolvedValue(outcome)}
+        />,
+      );
+      fireEvent.press(screen.getByTestId('upload-csv'));
+      picker.files = [{ text: () => Promise.resolve('satellite_id,timestamp\nS1,x\n') }];
+      await act(() => picker.onchange());
+      expect(screen.getByTestId('upload-note').props.children).toBe(expected);
+    } finally {
+      (globalThis as any).document = realDoc;
+    }
   });
 });

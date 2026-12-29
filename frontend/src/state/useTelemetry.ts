@@ -140,7 +140,7 @@ export function useTelemetry() {
         return result;
       } catch (err) {
         dispatch({ type: 'failed', error: message(err) });
-        return null;
+        return { error: message(err) };
       }
     },
     [refresh],

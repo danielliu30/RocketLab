@@ -10,10 +10,12 @@ interface UploadResult {
   replayed: number;
 }
 
+type UploadOutcome = UploadResult | { error: string };
+
 interface Props {
   submitting: boolean;
   onSubmit: (payload: TelemetryCreate) => Promise<void>;
-  onUpload?: (csv: string) => Promise<UploadResult | null>;
+  onUpload?: (csv: string) => Promise<UploadOutcome>;
 }
 
 const EMPTY: FormInput = { satelliteId: '', timestamp: '', altitude: '', velocity: '', status: '' };
@@ -69,7 +71,7 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState<FormInput>(EMPTY);
   const [errors, setErrors] = useState<FormErrors>({});
-  const [uploadNote, setUploadNote] = useState('');
+  const [uploadNote, setUploadNote] = useState<{ text: string; isError: boolean } | null>(null);
   // Entry-unit selectors — the wire contract stores canonical km / km/s;
   // picked units convert at submit time, nothing else changes.
   const [altUnit, setAltUnit] = useState<'km' | 'mi'>('km');
@@ -84,8 +86,13 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
       const file = picker.files?.[0];
       if (!file || !onUpload) return;
       const result = await onUpload(await file.text());
-      if (result) {
-        setUploadNote(`${result.created} CREATED · ${result.replayed} REPLAYED`);
+      if ('error' in result) {
+        setUploadNote({ text: `UPLOAD FAILED — ${result.error}`, isError: true });
+      } else {
+        setUploadNote({
+          text: `${result.created} CREATED · ${result.replayed} REPLAYED`,
+          isError: false,
+        });
       }
     };
     picker.click();
@@ -123,8 +130,11 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
           </Pressable>
         ) : null}
         {uploadNote ? (
-          <Text style={styles.uploadNote} testID="upload-note">
-            {uploadNote}
+          <Text
+            style={[styles.uploadNote, uploadNote.isError && styles.uploadError]}
+            testID="upload-note"
+          >
+            {uploadNote.text}
           </Text>
         ) : null}
       </View>
@@ -301,6 +311,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   uploadNote: { color: theme.colors.muted, fontSize: 11, letterSpacing: 0.5 },
+  uploadError: { color: theme.colors.error },
   pickerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 },
   nowButton: {
     borderColor: theme.colors.border,
