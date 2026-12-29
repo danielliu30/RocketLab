@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 // Demo walkthroughs — every test records a .webm. Run the stack first.
-// Videos land in demo-results/; collect into docs/videos/ for the repo.
+// Videos land in demo-results/ (gitignored) — artifacts, not source.
 export default defineConfig({
   testDir: './demo',
   outputDir: './demo-results',
