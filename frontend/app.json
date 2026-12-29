@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "RocketLab Telemetry",
+    "slug": "rocketlab-telemetry",
+    "version": "1.0.0",
+    "userInterfaceStyle": "dark",
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    }
+  }
+}
