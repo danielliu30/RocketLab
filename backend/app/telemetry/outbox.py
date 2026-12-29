@@ -12,7 +12,7 @@ import logging
 import random
 import time
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import httpx
 
@@ -22,7 +22,7 @@ log = logging.getLogger("rocketlab.outbox")
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def build_event(event_type: str, row: dict) -> dict:
@@ -72,7 +72,7 @@ class OutboxRelay:
                 log.exception("outbox batch failed")
             try:
                 await asyncio.wait_for(self._stop.wait(), self._settings.relay_poll_s)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 pass
 
     async def process_batch(self) -> int:

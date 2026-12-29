@@ -25,17 +25,16 @@ class ConcurrencyMiddleware(BaseHTTPMiddleware):
         content_length = request.headers.get("content-length")
         if content_length and int(content_length) > self._max_body:
             return JSONResponse(status_code=413, content={"detail": "payload too large"})
-        if content_length is None:
+        if content_length is None and len(await request.body()) > self._max_body:
             # Chunked body: no declared size — buffer it (starlette replays the
             # cached body downstream) and apply the cap to the real length.
-            if len(await request.body()) > self._max_body:
-                return JSONResponse(
-                    status_code=413, content={"detail": "payload too large"}
-                )
+            return JSONResponse(
+                status_code=413, content={"detail": "payload too large"}
+            )
 
         try:
             await asyncio.wait_for(self._sem.acquire(), self._wait_s)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return retryable_response(503, "server overloaded, retry shortly", 1)
         try:
             return await call_next(request)

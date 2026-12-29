@@ -15,7 +15,7 @@ _WRITE_METHODS = {"POST", "DELETE", "PUT", "PATCH"}
 
 
 class _Bucket:
-    __slots__ = ("tokens", "last")
+    __slots__ = ("last", "tokens")
 
     def __init__(self, capacity: float, now: float) -> None:
         self.tokens = capacity

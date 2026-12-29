@@ -43,22 +43,21 @@ async def test_idempotency_key_replay(client):
 async def test_seed_row_dedup_across_timestamp_formats(tmp_path):
     """Seed rows store '+00:00'; a 'Z'-suffixed POST must still replay."""
     app = create_app(make_settings(tmp_path, seed=True))
-    async with app.router.lifespan_context(app):
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as c:
-            before = (await c.get("/telemetry")).json()["total"]
-            r = await c.post("/telemetry", json={
-                "satelliteId": "SAT-001",
-                "timestamp": "2026-12-27T08:15:00Z",
-                "altitude": 999.0,
-                "velocity": 9.9,
-                "status": "critical",
-            })
-            assert r.status_code == 200
-            assert r.headers["x-idempotent-replay"] == "true"
-            assert r.json()["id"] == "seed-001"
-            assert (await c.get("/telemetry")).json()["total"] == before
+    async with app.router.lifespan_context(app), AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as c:
+        before = (await c.get("/telemetry")).json()["total"]
+        r = await c.post("/telemetry", json={
+            "satelliteId": "SAT-001",
+            "timestamp": "2026-12-27T08:15:00Z",
+            "altitude": 999.0,
+            "velocity": 9.9,
+            "status": "critical",
+        })
+        assert r.status_code == 200
+        assert r.headers["x-idempotent-replay"] == "true"
+        assert r.json()["id"] == "seed-001"
+        assert (await c.get("/telemetry")).json()["total"] == before
 
 
 async def test_concurrent_same_key_requests_cannot_both_apply(client):

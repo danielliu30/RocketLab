@@ -3,14 +3,14 @@ asyncio write lock, so the telemetry row and its outbox event commit in one
 transaction and concurrent writers queue instead of hitting SQLITE_BUSY."""
 
 import asyncio
-from datetime import datetime, timedelta, timezone
+import sqlite3
+from datetime import UTC, datetime, timedelta
 
 import aiosqlite
-import sqlite3
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def _escape_like(value: str) -> str:
@@ -206,7 +206,7 @@ class TelemetryRepository:
             await self._conn.commit()
 
     async def prune_idempotency(self, ttl_s: float) -> None:
-        cutoff = (datetime.now(timezone.utc) - timedelta(seconds=ttl_s)).isoformat()
+        cutoff = (datetime.now(UTC) - timedelta(seconds=ttl_s)).isoformat()
         async with self.write_lock:
             await self._conn.execute(
                 "DELETE FROM idempotency_keys WHERE created_at < ?", (cutoff,)
@@ -254,7 +254,7 @@ class TelemetryRepository:
             await self._conn.commit()
 
     async def prune_processed(self, ttl_s: float) -> int:
-        cutoff = (datetime.now(timezone.utc) - timedelta(seconds=ttl_s)).isoformat()
+        cutoff = (datetime.now(UTC) - timedelta(seconds=ttl_s)).isoformat()
         async with self.write_lock:
             cur = await self._conn.execute(
                 "DELETE FROM outbox WHERE processed_at IS NOT NULL AND processed_at < ?",

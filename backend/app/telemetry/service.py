@@ -2,7 +2,7 @@
 replay, cache invalidation. Routes stay thin; this is the seam tests target."""
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app.telemetry.cache import ReadCache
 from app.telemetry.models import Telemetry, TelemetryCreate, TelemetryPage
@@ -11,7 +11,7 @@ from app.telemetry.repository import TelemetryRepository
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def _to_model(row) -> Telemetry:

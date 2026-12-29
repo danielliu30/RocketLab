@@ -1,15 +1,14 @@
 """Outbox: atomic enqueue, relay delivery, backoff/dead-letter, restart."""
 
 import httpx
-import pytest
 from fastapi import FastAPI, Request
 from httpx import ASGITransport
 
-from tests.conftest import ENTRY, make_settings
 from app.db.connection import close_connection, open_connection
 from app.main import create_app
 from app.telemetry.outbox import OutboxRelay
 from app.telemetry.repository import TelemetryRepository
+from tests.conftest import ENTRY, make_settings
 
 
 async def _pending(repo):
@@ -127,9 +126,9 @@ async def test_relay_prunes_on_interval_not_every_batch(tmp_path):
 async def test_unprocessed_events_survive_restart(tmp_path):
     settings = make_settings(tmp_path, webhook_url=None)
     app1 = create_app(settings)
-    async with app1.router.lifespan_context(app1):
-        async with httpx.AsyncClient(transport=ASGITransport(app=app1),
-                                     base_url="http://t") as c:
+    async with app1.router.lifespan_context(app1), httpx.AsyncClient(
+        transport=ASGITransport(app=app1), base_url="http://t"
+    ) as c:
             await c.post("/telemetry", json=ENTRY)
     # New app instance on the same DB drains the pending event on boot.
     app2 = create_app(settings)

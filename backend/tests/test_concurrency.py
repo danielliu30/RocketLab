@@ -40,6 +40,7 @@ async def test_parallel_deletes_idempotent(client):
 async def test_chunked_body_over_cap_413(tmp_path):
     """No content-length header must not bypass the body cap."""
     from httpx import ASGITransport, AsyncClient
+
     from app.main import create_app
     from tests.conftest import make_settings
 
@@ -49,9 +50,9 @@ async def test_chunked_body_over_cap_413(tmp_path):
     async def chunks():
         yield b"x" * 300  # no content-length -> transfer-encoding: chunked
 
-    async with app.router.lifespan_context(app):
-        async with AsyncClient(transport=ASGITransport(app=app),
-                               base_url="http://t") as c:
+    async with app.router.lifespan_context(app), AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://t"
+    ) as c:
             resp = await c.post("/telemetry", content=chunks())
             assert resp.status_code == 413
 

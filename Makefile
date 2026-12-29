@@ -7,7 +7,7 @@ PIP := $(VENV)/bin/pip
 PYTEST := $(VENV)/bin/pytest
 UVICORN := $(VENV)/bin/uvicorn
 
-.PHONY: setup dev-api dev-web test test-backend test-frontend smoke e2e test-all docker-up docker-down clean contract load
+.PHONY: setup dev-api dev-web lint test test-backend test-frontend smoke e2e test-all docker-up docker-down clean contract load
 
 setup: $(VENV)/bin/activate
 	cd frontend && npm ci
@@ -22,7 +22,10 @@ dev-api: $(VENV)/bin/activate
 dev-web:
 	cd frontend && npx expo start --web --port 8081
 
-test: test-backend test-frontend
+lint: $(VENV)/bin/activate
+	cd backend && ../$(VENV)/bin/ruff check .
+
+test: lint test-backend test-frontend
 
 test-backend: $(VENV)/bin/activate
 	cd backend && ../$(PYTEST) -q

@@ -1,0 +1,5 @@
+target-version = "py313"
+
+[lint]
+# FastAPI idiom: Depends() in parameter defaults is the DI mechanism.
+ignore = ["B008"]

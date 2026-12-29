@@ -15,14 +15,14 @@ ENTRY = {
 
 
 def make_settings(tmp_path: str, **overrides) -> Settings:
-    base = dict(
-        db_path=str(tmp_path / "test.db"),
-        seed=False,
-        relay_poll_s=0.02,
+    base = {
+        "db_path": str(tmp_path / "test.db"),
+        "seed": False,
+        "relay_poll_s": 0.02,
         # Generous defaults: tests exercise limits by overriding explicitly.
-        rate_limit_per_sec=1000.0,
-        rate_limit_burst=1000,
-    )
+        "rate_limit_per_sec": 1000.0,
+        "rate_limit_burst": 1000,
+    }
     base.update(overrides)
     return Settings(**base)
 

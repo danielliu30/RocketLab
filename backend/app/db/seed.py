@@ -1,8 +1,8 @@
 """Idempotent seed data: skipped satellites/timestamps collide against the
 natural-key unique constraint, so re-running is a no-op."""
 
+
 import aiosqlite
-import sqlite3
 
 SEED_ROWS = [
     ("seed-001", "SAT-001", "2026-12-27T08:15:00+00:00", 550.2, 7.6, "healthy"),

@@ -1,10 +1,10 @@
 """429 + Retry-After when the bucket drains; recovery after the window."""
 
 import pytest
-
-from tests.conftest import ENTRY, make_settings
-from app.main import create_app
 from httpx import ASGITransport, AsyncClient
+
+from app.main import create_app
+from tests.conftest import ENTRY, make_settings
 
 
 @pytest.fixture
@@ -46,9 +46,9 @@ async def test_healthz_exempt(client):
 async def test_body_size_cap(tmp_path):
     settings = make_settings(tmp_path, rate_limit_per_sec=1000, rate_limit_burst=1000)
     app = create_app(settings)
-    async with app.router.lifespan_context(app):
-        async with AsyncClient(transport=ASGITransport(app=app),
-                               base_url="http://t") as c:
+    async with app.router.lifespan_context(app), AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://t"
+    ) as c:
             big = "x" * (settings.max_body_bytes + 1)
             resp = await c.post("/telemetry", content=big,
                                 headers={"content-type": "application/json"})
@@ -62,9 +62,9 @@ async def test_xff_keys_buckets_per_client_ip(tmp_path):
         trusted_proxies=("*",),
     )
     app = create_app(settings)
-    async with app.router.lifespan_context(app):
-        async with AsyncClient(transport=ASGITransport(app=app),
-                               base_url="http://t") as c:
+    async with app.router.lifespan_context(app), AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://t"
+    ) as c:
             a = {"x-forwarded-for": "1.1.1.1"}
             b = {"x-forwarded-for": "2.2.2.2"}
             assert (await c.get("/telemetry", headers=a)).status_code == 200
@@ -79,9 +79,9 @@ async def test_xff_ignored_when_peer_untrusted(tmp_path):
         tmp_path, rate_limit_per_sec=0.1, rate_limit_burst=1,
     )
     app = create_app(settings)
-    async with app.router.lifespan_context(app):
-        async with AsyncClient(transport=ASGITransport(app=app),
-                               base_url="http://t") as c:
+    async with app.router.lifespan_context(app), AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://t"
+    ) as c:
             assert (await c.get("/telemetry",
                                 headers={"x-forwarded-for": "1.1.1.1"})).status_code == 200
             # Same peer bucket: drained regardless of spoofed XFF.
@@ -92,6 +92,7 @@ async def test_xff_ignored_when_peer_untrusted(tmp_path):
 async def test_idle_buckets_are_evicted():
     """The per-IP dicts must not grow forever — idle buckets are swept."""
     from types import SimpleNamespace
+
     from app.core.middleware.rate_limit import RateLimitMiddleware
 
     now = [1000.0]

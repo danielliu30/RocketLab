@@ -16,5 +16,5 @@ class TimeoutMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         try:
             return await asyncio.wait_for(call_next(request), self._timeout_s)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return retryable_response(504, "request timed out", 2)
