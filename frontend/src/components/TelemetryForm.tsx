@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { STATUSES, type Status, type TelemetryCreate } from '../api/types';
 import { theme } from '../theme/theme';
@@ -58,11 +58,22 @@ function Field({
   );
 }
 
+// Native <input type="datetime-local"> on web — selected, not typed. The text
+// field stays as the fallback/verbatim path.
+const DomDateTime =
+  Platform.OS === 'web'
+    ? (require('react-native-web') as { unstable_createElement?: any }).unstable_createElement
+    : null;
+
 export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState<FormInput>(EMPTY);
   const [errors, setErrors] = useState<FormErrors>({});
   const [uploadNote, setUploadNote] = useState('');
+  // Entry-unit selectors — the wire contract stores canonical km / km/s;
+  // picked units convert at submit time, nothing else changes.
+  const [altUnit, setAltUnit] = useState<'km' | 'mi'>('km');
+  const [velUnit, setVelUnit] = useState<'kms' | 'ms' | 'mph'>('kms');
 
   const pickCsv = () => {
     // Web-only file picker — a hidden <input type=file> driven imperatively.
@@ -90,8 +101,10 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
     await onSubmit({
       satelliteId: input.satelliteId.trim(),
       timestamp: new Date(input.timestamp.trim()).toISOString(),
-      altitude: Number(input.altitude),
-      velocity: Number(input.velocity),
+      // Convert the picked entry unit to canonical km / km/s before POST.
+      altitude: Number(input.altitude) * (altUnit === 'mi' ? 1.609344 : 1),
+      velocity:
+        Number(input.velocity) * (velUnit === 'ms' ? 0.001 : velUnit === 'mph' ? 0.44704 : 1),
       status: input.status as Status,
     });
     setInput(EMPTY);
@@ -138,10 +151,40 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
         error={errors.timestamp}
         testID="field-timestamp"
       />
+      <View style={styles.pickerRow}>
+        {DomDateTime
+          ? DomDateTime('input', {
+              type: 'datetime-local',
+              step: 1,
+              style: {
+                backgroundColor: theme.colors.panel,
+                color: theme.colors.text,
+                border: `1px solid ${theme.colors.border}`,
+                borderRadius: 4,
+                padding: '6px 8px',
+                fontFamily: 'monospace',
+                fontSize: 12,
+              },
+              onChange: (e: any) => {
+                const v = (e.target as HTMLInputElement).value;
+                if (!v) return;
+                const iso = new Date(v.length === 16 ? v + ':00Z' : v + 'Z').toISOString();
+                if (iso) set('timestamp')(iso);
+              },
+            })
+          : null}
+        <Pressable
+          style={styles.nowButton}
+          onPress={() => set('timestamp')(new Date().toISOString())}
+          testID="ts-now"
+        >
+          <Text style={styles.nowButtonText}>NOW</Text>
+        </Pressable>
+      </View>
       <View style={styles.row}>
         <View style={styles.half}>
           <Field
-            label="ALTITUDE (KM)"
+            label="ALTITUDE"
             value={input.altitude}
             onChange={set('altitude')}
             placeholder="550.0"
@@ -149,10 +192,24 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
             testID="field-altitude"
             numeric
           />
+          <View style={styles.unitRow}>
+            {(['km', 'mi'] as const).map((u) => (
+              <Pressable
+                key={u}
+                style={[styles.unitChip, altUnit === u && styles.unitChipActive]}
+                onPress={() => setAltUnit(u)}
+                testID={`alt-unit-${u}`}
+              >
+                <Text style={[styles.unitChipText, altUnit === u && styles.unitChipTextActive]}>
+                  {u === 'km' ? 'KM' : 'MI'}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
         <View style={styles.half}>
           <Field
-            label="VELOCITY (KM/S)"
+            label="VELOCITY"
             value={input.velocity}
             onChange={set('velocity')}
             placeholder="7.6"
@@ -160,6 +217,20 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
             testID="field-velocity"
             numeric
           />
+          <View style={styles.unitRow}>
+            {(['kms', 'ms', 'mph'] as const).map((u) => (
+              <Pressable
+                key={u}
+                style={[styles.unitChip, velUnit === u && styles.unitChipActive]}
+                onPress={() => setVelUnit(u)}
+                testID={`vel-unit-${u}`}
+              >
+                <Text style={[styles.unitChipText, velUnit === u && styles.unitChipTextActive]}>
+                  {u === 'kms' ? 'KM/S' : u === 'ms' ? 'M/S' : 'MPH'}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
       </View>
       <Text style={styles.label}>HEALTH STATUS *</Text>
@@ -230,6 +301,26 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   uploadNote: { color: theme.colors.muted, fontSize: 11, letterSpacing: 0.5 },
+  pickerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 },
+  nowButton: {
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    borderRadius: theme.radius,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  nowButtonText: { color: theme.colors.accent, fontSize: 11, fontWeight: '700', letterSpacing: 1 },
+  unitRow: { flexDirection: 'row', gap: 6, marginTop: 4 },
+  unitChip: {
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    borderRadius: theme.radius,
+    paddingVertical: 3,
+    paddingHorizontal: 10,
+  },
+  unitChipActive: { borderColor: theme.colors.accent },
+  unitChipText: { color: theme.colors.muted, fontSize: 10, fontWeight: '700' },
+  unitChipTextActive: { color: theme.colors.accent },
   form: {
     backgroundColor: theme.colors.panel,
     borderColor: theme.colors.border,

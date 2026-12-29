@@ -148,6 +148,35 @@ describe('TelemetryForm', () => {
     expect(alt.props.value).toBe('55.0');
   });
 
+  it('converts picked entry units to canonical km/km/s on submit', async () => {
+    const onSubmit = jest.fn().mockResolvedValue(undefined);
+    render(<TelemetryForm submitting={false} onSubmit={onSubmit} />);
+    fireEvent.press(screen.getByTestId('open-form'));
+    fireEvent.changeText(screen.getByTestId('field-satelliteId'), 'SAT-U');
+    fireEvent.changeText(screen.getByTestId('field-timestamp'), '2026-12-28T12:00:00Z');
+    fireEvent.changeText(screen.getByTestId('field-altitude'), '100');
+    fireEvent.changeText(screen.getByTestId('field-velocity'), '100');
+    fireEvent.press(screen.getByTestId('form-status-healthy'));
+    fireEvent.press(screen.getByTestId('alt-unit-mi'));
+    fireEvent.press(screen.getByTestId('vel-unit-mph'));
+    fireEvent.press(screen.getByTestId('submit-entry'));
+    await screen.findByTestId('open-form');
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        altitude: 160.9344,
+        velocity: 44.704,
+      }),
+    );
+  });
+
+  it('NOW button fills the timestamp with a valid ISO instant', () => {
+    render(<TelemetryForm submitting={false} onSubmit={jest.fn()} />);
+    fireEvent.press(screen.getByTestId('open-form'));
+    fireEvent.press(screen.getByTestId('ts-now'));
+    const ts = screen.getByTestId('field-timestamp').props.value as string;
+    expect(new Date(ts).toISOString()).toBe(ts);
+  });
+
   it('shows the CSV upload button only when onUpload is provided', () => {
     render(<TelemetryForm submitting={false} onSubmit={jest.fn()} onUpload={jest.fn()} />);
     expect(screen.getByTestId('upload-csv')).toBeTruthy();
