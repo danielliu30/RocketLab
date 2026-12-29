@@ -93,6 +93,13 @@ describe('api', () => {
     mockFetch({ status: 404, body: { detail: 'telemetry entry not found' } });
     await expect(api.getTelemetry('nope')).rejects.toThrow('telemetry entry not found');
   });
+
+  it('fetches metrics', async () => {
+    const calls = mockFetch({ status: 200, body: { requests_total: 7, telemetry_total: 10 } });
+    const m = await api.getMetrics();
+    expect(m.requests_total).toBe(7);
+    expect(calls[0].url).toContain('/metrics');
+  });
 });
 
 describe('newIdempotencyKey', () => {

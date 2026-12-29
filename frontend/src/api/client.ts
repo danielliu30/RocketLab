@@ -2,7 +2,9 @@
  * backoff + jitter, honors Retry-After, and sends an Idempotency-Key on POST
  * so a retried mutation can't double-write. */
 
-import type { Telemetry, TelemetryCreate, TelemetryPage, TelemetryQuery } from './types';
+import type {
+  Metrics, Telemetry, TelemetryCreate, TelemetryPage, TelemetryQuery,
+} from './types';
 
 export class ApiError extends Error {
   constructor(
@@ -100,5 +102,9 @@ export const api = {
 
   deleteTelemetry(id: string): Promise<void> {
     return request<void>(`/telemetry/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  getMetrics(): Promise<Metrics> {
+    return request<Metrics>('/metrics');
   },
 };

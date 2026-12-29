@@ -33,3 +33,12 @@ export interface TelemetryQuery {
   page?: number;
   page_size?: number;
 }
+
+export interface Metrics {
+  uptime_s: number;
+  requests_total: number;
+  requests_by_route: Record<string, number>;
+  requests_by_status: Record<string, number>;
+  telemetry_total: number;
+  outbox: { pending: number; processed: number; dead_lettered: number };
+}
