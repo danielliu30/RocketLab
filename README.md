@@ -92,7 +92,7 @@ checks green with a linear history (no force-push, no deletes).
 | GET | `/telemetry/{id}` | 200 / 404 |
 | DELETE | `/telemetry/{id}` | 204 / 404 |
 | GET | `/healthz` | liveness; exempt from rate limiting and metrics |
-| GET | `/metrics` | JSON counters + gauges feeding the dashboard's live panel |
+| GET | `/metrics` | → `{uptime_s, requests_total, requests_by_route, requests_by_status, telemetry_total, outbox{pending,processed,dead_lettered}}`; feeds the dashboard's LIVE METRICS panel (3s poll) |
 
 Interactive API docs live at `/docs` (Swagger), `/redoc`, and the machine spec
 at `/openapi.json`.
