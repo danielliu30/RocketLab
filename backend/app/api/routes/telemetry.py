@@ -22,7 +22,16 @@ router = APIRouter()
 
 
 SortParam = Literal[
-    "-timestamp", "timestamp", "-altitude", "altitude", "-velocity", "velocity"
+    "-timestamp",
+    "timestamp",
+    "-altitude",
+    "altitude",
+    "-velocity",
+    "velocity",
+    "-satelliteId",
+    "satelliteId",
+    "-status",
+    "status",
 ]
 
 
