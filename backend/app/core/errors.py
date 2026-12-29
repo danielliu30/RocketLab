@@ -16,6 +16,11 @@ async def api_error_handler(_: Request, exc: ApiError) -> JSONResponse:
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
 
+async def unhandled_error_handler(_: Request, exc: Exception) -> JSONResponse:
+    """Catch-all so unexpected failures keep the {"detail": str} contract."""
+    return JSONResponse(status_code=500, content={"detail": "internal server error"})
+
+
 async def validation_error_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
     """FastAPI's default 422 returns detail as an array; our contract is a
     single string so clients can surface it directly."""

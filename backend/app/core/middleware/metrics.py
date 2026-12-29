@@ -40,7 +40,14 @@ class MetricsMiddleware(BaseHTTPMiddleware):
         self._registry = registry
 
     async def dispatch(self, request, call_next):
-        response = await call_next(request)
+        try:
+            response = await call_next(request)
+        except Exception:
+            # Inner middleware raised: the request never reached the app's
+            # exception handlers, so count it here before it propagates.
+            if request.url.path != "/healthz":
+                self._registry.record(_label(request.url.path), 500)
+            raise
         if request.url.path != "/healthz":
             self._registry.record(_label(request.url.path), response.status_code)
         return response
