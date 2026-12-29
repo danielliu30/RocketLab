@@ -87,6 +87,25 @@ Body for POST:
 }
 ```
 
+## API contract
+
+`backend/openapi.json` is the **frozen contract** — the OpenAPI spec the app
+actually serves, committed as a golden snapshot. `test_contract.py` regenerates
+the spec on every test run and fails if it has drifted from the snapshot, so no
+endpoint, field, or constraint can change silently.
+
+Change policy:
+
+- **Additive changes** (new endpoint, new optional param, new response field):
+  allowed — regenerate the contract and review the diff.
+- **Breaking changes** (rename/remove/retype a field, new required param,
+  changed status semantics): treat as a deliberate contract change — the
+  `openapi.json` diff is the artifact to review.
+- Regenerate: `make contract` (or `UPDATE_CONTRACT=1 pytest tests/test_contract.py`),
+  then commit the `openapi.json` diff in the same PR as the change.
+
+`/docs` (Swagger), `/openapi.json`, `/redoc` are live on the running API.
+
 ## Correctness design
 
 - **Dedup** — `UNIQUE(satellite_id, timestamp)`: a resubmitted point replays the
