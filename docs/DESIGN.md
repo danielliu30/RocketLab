@@ -82,3 +82,40 @@ set, so a header click triggers a refetch rather than reordering the page.
 - **`ETag` / `If-None-Match`** — 304s keep polling cheap
 - **Frozen `openapi.json`** — contract test fails on drift; `make contract` regenerates deliberately
 - **`outbox` event envelope** — `{event_id, type, telemetry}`; at-least-once, consumers dedupe on `event_id`
+
+## Auth design — JWT + RBAC (deferred, spec is unauthenticated)
+
+How auth would slot in without restructuring — the seams already exist.
+
+**Token flow.** `POST /auth/login` issues a short-lived access JWT (~15 min)
+plus a refresh token; `POST /auth/refresh` rotates. HS256 against an env secret
+for a single deploy; RS256 if tokens ever need cross-service verification.
+Claims: `sub` (user id), `role`, `exp`, `iat`, `jti` (revocation hook).
+
+**Placement.** Verification runs as a dependency, not a middleware — a
+`require_role("operator")` `Depends` on the write routes keeps read endpoints
+public and puts authorization next to the route it guards. If a middleware is
+wanted for uniform 401s, it sits *inside* rate-limit/concurrency: rejected
+requests shouldn't burn token-verification work, and authenticated users
+shouldn't bypass back-pressure.
+
+**Roles.** `viewer` → `GET /telemetry`, `GET /telemetry/:id`, `GET /metrics`.
+`operator` → `viewer` + `POST`/`DELETE /telemetry`. `admin` → `operator` +
+user management (`POST /auth/users`). Role checks live in one table —
+`{route: required_role}` — not sprinkled across handlers.
+
+**Storage.** `users(id, username UNIQUE, password_hash, role, created_at)` —
+argon2id/bcrypt hash, never the password; same write-lock + `BEGIN IMMEDIATE`
+path as everything else. Refresh tokens hashed at rest, revocable by `jti`.
+Defaults fail closed: unknown role → 403, missing/expired/bad-signature token →
+`401 + WWW-Authenticate`; `RLS`-style scoping (per-satellite) is the further
+step if tenancy matters.
+
+**Frontend.** Access token held in memory (not `localStorage` — XSS-readable);
+`Authorization: Bearer` added by `api/client.ts`; `401` → login screen +
+refresh attempt, `403` → "insufficient role" banner reusing `ErrorBanner`.
+Form/table stay unchanged — auth is a client concern, not a component one.
+
+**Why deferred.** The brief scopes no auth; the README risk list flags it for
+real deployments. What's here shows it lands as additive layers (one table,
+one dependency, one client header) rather than a redesign.

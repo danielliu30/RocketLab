@@ -192,7 +192,8 @@ Change policy:
   at scale, keyset (cursor) pagination is the upgrade path.
 - Rate limiter, cache, and the relay are in-process — a multi-replica deploy
   needs Redis/a claim-lease on outbox rows.
-- No authentication/authorization on the API.
+- No authentication/authorization on the API — the JWT + RBAC design for
+  adding it without restructuring is in [docs/DESIGN.md](docs/DESIGN.md).
 - `EXPO_PUBLIC_API_URL` is baked into the web bundle at build — changing the API
   origin requires a rebuild (compose build arg).
 
