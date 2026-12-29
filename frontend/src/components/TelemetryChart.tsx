@@ -56,7 +56,7 @@ export function TelemetryChart({ items }: Props) {
       </View>
       <View style={styles.bars}>
         {clusters.map((c) => (
-          <View key={c.satelliteId} style={styles.cluster}>
+          <View key={c.satelliteId} style={[styles.cluster, { flexGrow: c.bars.length }]}>
             <View style={styles.clusterBars}>
               {c.bars.map((b) => {
                 const key = `${c.satelliteId}-${b.status}`;
