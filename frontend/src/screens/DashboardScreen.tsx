@@ -45,7 +45,9 @@ export function DashboardScreen() {
             }}
           />
 
-          {state.loading ? (
+          {/* Refetches keep the last rows — the spinner is only for the
+              very first load, when there's nothing to show yet. */}
+          {state.loading && sorted.length === 0 ? (
             <Spinner />
           ) : (
             <TelemetryTable

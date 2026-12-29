@@ -42,6 +42,27 @@ it('shows a new error after the previous one was dismissed', async () => {
   await screen.findByText('second failure');
 });
 
+it('keeps rows visible while a refetch is in flight', async () => {
+  const row = {
+    id: 't1',
+    satelliteId: 'SAT-KEPT',
+    timestamp: '2026-01-01T00:00:00Z',
+    altitude: 500,
+    velocity: 7.5,
+    status: 'healthy' as const,
+    createdAt: '2026-01-01T00:00:00Z',
+  };
+  mocked.listTelemetry
+    .mockResolvedValueOnce({ items: [row], total: 1, page: 1, page_size: 10 })
+    .mockReturnValueOnce(new Promise(() => {})); // refetch never lands
+  render(<DashboardScreen />);
+  await screen.findByTestId('row-t1');
+  fireEvent.press(screen.getByTestId('filter-status-critical'));
+  // The table keeps its rows — no spinner swap mid-refetch.
+  expect(screen.getByTestId('row-t1')).toBeTruthy();
+  expect(screen.queryByTestId('spinner')).toBeNull();
+});
+
 it('clamps back to the last page when a delete empties the current one', async () => {
   const rows = (n: number) =>
     Array.from({ length: n }, (_, i) => ({
