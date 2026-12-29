@@ -17,13 +17,12 @@ _WRITE_METHODS = {"POST", "DELETE", "PUT", "PATCH"}
 class _Bucket:
     __slots__ = ("tokens", "last")
 
-    def __init__(self, capacity: float) -> None:
+    def __init__(self, capacity: float, now: float) -> None:
         self.tokens = capacity
-        self.last = time.monotonic()
+        self.last = now
 
-    def take(self, capacity: float, rate: float) -> float:
+    def take(self, capacity: float, rate: float, now: float) -> float:
         """Consume one token; returns seconds until available if empty."""
-        now = time.monotonic()
         self.tokens = min(capacity, self.tokens + (now - self.last) * rate)
         self.last = now
         if self.tokens >= 1.0:
@@ -34,15 +33,30 @@ class _Bucket:
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
     def __init__(self, app, rate_per_sec: float, burst: int,
-                 trusted_proxies: tuple[str, ...] = ()) -> None:
+                 trusted_proxies: tuple[str, ...] = (),
+                 idle_ttl_s: float = 300.0, sweep_every_s: float = 60.0,
+                 clock=time.monotonic) -> None:
         super().__init__(app)
         self._rate = rate_per_sec
         self._burst = float(burst)
         self._write_rate = rate_per_sec / 2
         self._write_burst = max(1.0, burst / 2)
         self._trusted = frozenset(trusted_proxies)
+        self._idle_ttl_s = idle_ttl_s
+        self._sweep_every_s = sweep_every_s
+        self._clock = clock
+        self._last_sweep = clock()
         self._readers: dict[str, _Bucket] = {}
         self._writers: dict[str, _Bucket] = {}
+
+    def _sweep(self, now: float) -> None:
+        """Drop idle buckets — the dicts must not grow one entry per IP."""
+        if now - self._last_sweep < self._sweep_every_s:
+            return
+        for table in (self._readers, self._writers):
+            for ip in [ip for ip, b in table.items() if now - b.last > self._idle_ttl_s]:
+                del table[ip]
+        self._last_sweep = now
 
     def _client_ip(self, request) -> str:
         peer = request.client.host if request.client else "unknown"
@@ -62,10 +76,12 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         burst = self._write_burst if is_write else self._burst
         rate = self._write_rate if is_write else self._rate
 
+        now = self._clock()
+        self._sweep(now)
         bucket = table.get(ip)
         if bucket is None:
-            bucket = table[ip] = _Bucket(burst)
-        wait = bucket.take(burst, rate)
+            bucket = table[ip] = _Bucket(burst, now)
+        wait = bucket.take(burst, rate, now)
         if wait > 0:
             return retryable_response(429, "rate limit exceeded", wait)
         return await call_next(request)

@@ -87,3 +87,37 @@ async def test_xff_ignored_when_peer_untrusted(tmp_path):
             # Same peer bucket: drained regardless of spoofed XFF.
             assert (await c.get("/telemetry",
                                 headers={"x-forwarded-for": "9.9.9.9"})).status_code == 429
+
+
+async def test_idle_buckets_are_evicted():
+    """The per-IP dicts must not grow forever — idle buckets are swept."""
+    from types import SimpleNamespace
+    from app.core.middleware.rate_limit import RateLimitMiddleware
+
+    now = [1000.0]
+    mw = RateLimitMiddleware(app=lambda *a: None, rate_per_sec=10, burst=10,
+                             idle_ttl_s=60.0, sweep_every_s=10.0,
+                             clock=lambda: now[0])
+    calls = []
+
+    async def call_next(request):
+        calls.append(1)
+        return "resp"
+
+    def req(ip):
+        return SimpleNamespace(
+            url=SimpleNamespace(path="/telemetry"), method="GET",
+            headers={}, client=SimpleNamespace(host=ip),
+        )
+
+    await mw.dispatch(req("1.1.1.1"), call_next)
+    await mw.dispatch(req("2.2.2.2"), call_next)
+    assert len(mw._readers) == 2
+
+    now[0] += 30.0  # past sweep interval but within idle TTL — nothing evicted
+    await mw.dispatch(req("1.1.1.1"), call_next)
+    assert len(mw._readers) == 2
+
+    now[0] += 100.0  # past idle TTL: stale bucket gone, fresh one survives
+    await mw.dispatch(req("1.1.1.1"), call_next)
+    assert set(mw._readers) == {"1.1.1.1"}
