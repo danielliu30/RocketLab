@@ -1,6 +1,5 @@
 """CRUD happy paths, filters, pagination, healthz."""
 
-import asyncio
 
 from tests.conftest import ENTRY
 

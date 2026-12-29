@@ -26,25 +26,18 @@ def _now() -> datetime:
 
 
 def build_event(event_type: str, row: dict) -> dict:
+    """One serialization pass: the id is minted first so the envelope's
+    `event_id` (the consumer dedup key) lands in the same dumps."""
+    event_id = uuid.uuid4().hex
     return {
-        "id": uuid.uuid4().hex,
+        "id": event_id,
         "event_type": event_type,
         "payload_json": json.dumps(
-            {"event_id": None, "type": event_type, "telemetry": row}
+            {"event_id": event_id, "type": event_type, "telemetry": row}
         ),
         "created_at": _now().isoformat(),
         "next_attempt_at": _now().isoformat(),
     }
-
-
-def finalize_event(event: dict) -> dict:
-    """Stamp the event id into the payload once it exists — the envelope
-    carries `event_id` for consumer dedup, but the id is only known after
-    `build_event` mints it, hence this second pass."""
-    payload = json.loads(event["payload_json"])
-    payload["event_id"] = event["id"]
-    event["payload_json"] = json.dumps(payload)
-    return event
 
 
 class OutboxRelay:

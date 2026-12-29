@@ -7,7 +7,6 @@ version are dead on arrival. Keeps repeat list queries off the DB hot path.
 import hashlib
 import json
 
-
 # Distinct query strings accumulate between writes — cap the map so a spray
 # of filter/sort/page combinations can't grow memory without bound. Entries
 # are recomputable, so dropping everything on overflow is correct.

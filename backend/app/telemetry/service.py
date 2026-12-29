@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 from app.telemetry.cache import ReadCache
 from app.telemetry.models import Telemetry, TelemetryCreate, TelemetryPage
-from app.telemetry.outbox import build_event, finalize_event
+from app.telemetry.outbox import build_event
 from app.telemetry.repository import TelemetryRepository
 
 
@@ -42,7 +42,7 @@ class TelemetryService:
             "status": payload.status,
             "created_at": _now(),
         }
-        event = finalize_event(build_event("telemetry.created", row))
+        event = build_event("telemetry.created", row)
         created, effective = await self._repo.insert(row, event)
         if not created:
             return _to_model(effective), False
@@ -67,7 +67,7 @@ class TelemetryService:
                 "created_at": _now(),
             }
             rows.append(row)
-            events.append(finalize_event(build_event("telemetry.created", row)))
+            events.append(build_event("telemetry.created", row))
         results = await self._repo.insert_many(rows, events)
         out = [(_to_model(effective), created) for created, effective in results]
         if any(created for created, _ in results):
@@ -79,7 +79,7 @@ class TelemetryService:
         return _to_model(row) if row else None
 
     async def delete(self, telemetry_id: str) -> bool:
-        event = finalize_event(build_event("telemetry.deleted", {"id": telemetry_id}))
+        event = build_event("telemetry.deleted", {"id": telemetry_id})
         deleted = await self._repo.delete(telemetry_id, event)
         if deleted:
             self._cache.invalidate()
