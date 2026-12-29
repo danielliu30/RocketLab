@@ -1,0 +1,81 @@
+"""CRUD happy paths, filters, pagination, healthz."""
+
+from tests.conftest import ENTRY
+
+
+async def test_healthz(client):
+    resp = await client.get("/healthz")
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "ok"
+
+
+async def test_create_then_get(seeded_client):
+    client, entry = seeded_client
+    assert entry["id"]
+    resp = await client.get(f"/telemetry/{entry['id']}")
+    assert resp.status_code == 200
+    assert resp.json()["satelliteId"] == ENTRY["satelliteId"]
+
+
+async def test_get_missing_404(client):
+    assert (await client.get("/telemetry/nope")).status_code == 404
+
+
+async def test_list_and_filters(client):
+    for i, (sat, st) in enumerate(
+        [("SAT-A", "healthy"), ("SAT-A", "critical"), ("SAT-B", "healthy")]
+    ):
+        await client.post("/telemetry", json={
+            **ENTRY, "satelliteId": sat, "status": st,
+            "timestamp": f"2026-12-28T12:0{i}:00Z",
+        })
+
+    resp = await client.get("/telemetry")
+    assert resp.json()["total"] == 3
+
+    resp = await client.get("/telemetry", params={"satelliteId": "SAT-A"})
+    assert resp.json()["total"] == 2
+
+    resp = await client.get("/telemetry", params={"status": "critical"})
+    assert resp.json()["total"] == 1
+    assert resp.json()["items"][0]["status"] == "critical"
+
+    resp = await client.get("/telemetry",
+                            params={"satelliteId": "SAT-A", "status": "healthy"})
+    assert resp.json()["total"] == 1
+
+
+async def test_pagination(client):
+    for i in range(7):
+        await client.post("/telemetry", json={
+            **ENTRY, "timestamp": f"2026-12-28T12:{i:02d}:00Z",
+        })
+    page1 = (await client.get("/telemetry", params={"page": 1, "page_size": 3})).json()
+    page2 = (await client.get("/telemetry", params={"page": 2, "page_size": 3})).json()
+    page3 = (await client.get("/telemetry", params={"page": 3, "page_size": 3})).json()
+    assert page1["total"] == 7 and len(page1["items"]) == 3
+    assert len(page2["items"]) == 3
+    assert len(page3["items"]) == 1
+    # Pages are disjoint.
+    ids = {i["id"] for p in (page1, page2, page3) for i in p["items"]}
+    assert len(ids) == 7
+
+
+async def test_delete(seeded_client):
+    client, entry = seeded_client
+    assert (await client.delete(f"/telemetry/{entry['id']}")).status_code == 204
+    assert (await client.get(f"/telemetry/{entry['id']}")).status_code == 404
+    # Retried delete reports gone (safe to retry: nothing else deleted).
+    assert (await client.delete(f"/telemetry/{entry['id']}")).status_code == 404
+
+
+async def test_etag_304(client):
+    resp = await client.get("/telemetry")
+    etag = resp.headers["etag"]
+    assert etag
+    resp2 = await client.get("/telemetry", headers={"If-None-Match": etag})
+    assert resp2.status_code == 304
+    # A write bumps the version -> old etag no longer matches.
+    await client.post("/telemetry", json=ENTRY)
+    resp3 = await client.get("/telemetry", headers={"If-None-Match": etag})
+    assert resp3.status_code == 200
