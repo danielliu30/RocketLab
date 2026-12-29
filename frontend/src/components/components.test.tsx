@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { Telemetry } from '../api/types';
+import { Spinner } from './Spinner';
 import { StatusBadge } from './StatusBadge';
 import { TelemetryTable } from './TelemetryTable';
 
@@ -13,6 +14,14 @@ describe('StatusBadge', () => {
   it.each(['healthy', 'degraded', 'critical'] as const)('renders %s', (status) => {
     render(<StatusBadge status={status} />);
     expect(screen.getByText(status.toUpperCase())).toBeTruthy();
+  });
+});
+
+describe('Spinner', () => {
+  it('renders the default loading label', () => {
+    render(<Spinner />);
+    expect(screen.getByTestId('spinner')).toBeTruthy();
+    expect(screen.getByText('Loading telemetry…')).toBeTruthy();
   });
 });
 
