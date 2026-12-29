@@ -115,6 +115,49 @@ Body for POST:
 }
 ```
 
+### Try it
+
+Copy-paste against the running stack (or click through `/docs` — the demo
+videos do exactly that):
+
+```bash
+API=http://localhost:8000
+
+# List: filters, sort, paging — ?status=healthy|degraded|critical, sort -field for desc
+curl "$API/telemetry?satelliteId=SAT-001&status=healthy&sort=-altitude&page=1&page_size=10"
+
+# Create (201). Send an Idempotency-Key to make retries safe.
+curl -X POST "$API/telemetry" -H 'content-type: application/json' \
+  -H 'idempotency-key: try-1' \
+  -d '{"satelliteId":"SAT-TRY","timestamp":"2026-12-29T10:00:00Z","altitude":500,"velocity":7.5,"status":"healthy"}'
+
+# Repeat the same POST -> 200 + X-Idempotent-Replay (same satellite+timestamp)
+# Same Idempotency-Key, different body -> the stored response replays
+# Two parallel POSTs sharing one key -> the loser gets 409 "still in flight"
+
+# Batch upload (CSV file; re-running reports them all as replayed)
+curl -X POST "$API/telemetry/batch" -H 'content-type: text/csv' \
+  --data-binary @samples/telemetry-batch.csv
+
+# Get one / delete one (id comes from any POST or list response)
+curl "$API/telemetry/<id>"          # 200; after delete -> 404
+curl -X DELETE "$API/telemetry/<id>" # 204; deleting again -> 404
+
+# Metrics snapshot (the LIVE METRICS panel polls this every 3s)
+curl "$API/metrics"
+```
+
+Worth trying for the error paths:
+
+- **422** — a timestamp without a timezone, `altitude: -1`, a `sort` outside
+  `timestamp|altitude|velocity`, or a CSV row that fails validation (the error
+  names its line).
+- **304** — grab the `ETag` response header from a `GET /telemetry`, then resend
+  it: `curl -H "if-none-match: <etag>" "$API/telemetry"`.
+- **429** — burst it: `seq 200 | xargs -P20 -I{} curl -s -o /dev/null "$API/telemetry"`.
+- **503/504** — concurrency cap and per-request timeout; only reachable under
+  sustained load (`make load`).
+
 ## Load testing
 
 `make load` runs `scripts/load.py`: concurrent GET reads then POST writes,
