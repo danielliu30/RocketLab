@@ -5,6 +5,7 @@ import { FilterBar } from './FilterBar';
 import { MetricsPanel } from './MetricsPanel';
 import { Spinner } from './Spinner';
 import { StatusBadge } from './StatusBadge';
+import { TelemetryChart } from './TelemetryChart';
 import { TelemetryForm } from './TelemetryForm';
 import { TelemetryTable } from './TelemetryTable';
 
@@ -257,5 +258,32 @@ describe('TelemetryForm', () => {
     } finally {
       (globalThis as any).document = realDoc;
     }
+  });
+});
+
+describe('TelemetryChart', () => {
+  const items: Telemetry[] = [
+    { ...entry, id: 'a', altitude: 500, status: 'healthy' },
+    { ...entry, id: 'b', altitude: 1000, status: 'critical' },
+  ];
+
+  it('renders a bar per row, tallest bar on the max altitude', () => {
+    render(<TelemetryChart items={items} />);
+    expect(screen.getByTestId('telemetry-chart')).toBeTruthy();
+    const a = screen.getByTestId('chart-bar-a');
+    const b = screen.getByTestId('chart-bar-b');
+    const height = (el: typeof a) => el.props.style[1].height;
+    expect(height(b)).toBeGreaterThan(height(a));
+  });
+
+  it('colors bars by status and shows the altitude range', () => {
+    render(<TelemetryChart items={items} />);
+    expect(screen.getByTestId('chart-bar-b').props.style[1].backgroundColor).toBe('#F31260');
+    expect(screen.getByText('500.0 km – 1000.0 km')).toBeTruthy();
+  });
+
+  it('renders nothing with no rows', () => {
+    render(<TelemetryChart items={[]} />);
+    expect(screen.queryByTestId('telemetry-chart')).toBeNull();
   });
 });

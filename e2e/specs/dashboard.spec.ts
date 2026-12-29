@@ -181,11 +181,13 @@ test('clamps back to the last page when a delete empties the current one', async
   // Seed until the table's last page holds exactly one row (total % 10 == 1),
   // so deleting that row strands an empty page and the clamp must fire.
   const toAdd = 11 - (snapshot.length % 10);
+  // Run-unique timestamps — fixed ones would dedup-replay against leftovers.
+  const base = Date.now();
   for (let i = 0; i < toAdd; i++) {
     const res = await request.post(`${API}/telemetry`, {
       data: {
         satelliteId: 'SAT-CLAMP',
-        timestamp: `2026-12-28T${10 + i}:00:00Z`,
+        timestamp: new Date(base + i * 60_000).toISOString(),
         altitude: 500 + i,
         velocity: 7.5,
         status: 'healthy',
@@ -209,7 +211,11 @@ test('uploads a CSV and reports created and failed results', async ({ page }) =>
   const chooser = page.waitForEvent('filechooser');
   await page.getByTestId('upload-csv').click();
   await (await chooser).setFiles('../samples/telemetry-batch.csv');
-  await expect(page.getByTestId('upload-note')).toHaveText('3 CREATED · 0 REPLAYED');
+  // Leftover sample rows from a crashed run replay instead of creating.
+  const present = snapshot.filter((r) => r.satelliteId.startsWith('SAT-BULK')).length;
+  await expect(page.getByTestId('upload-note')).toHaveText(
+    `${3 - present} CREATED · ${present} REPLAYED`,
+  );
   await expect(page.getByText('SAT-BULK-1').first()).toBeVisible();
 
   const bad = page.waitForEvent('filechooser');
@@ -241,6 +247,18 @@ test('metrics count batch posts under their own route', async ({ request }) => {
   expect(res.status()).toBe(200);
   const metrics = await (await request.get(`${API}/metrics`)).json();
   expect(metrics.requests_by_route['/telemetry/batch']).toBeGreaterThanOrEqual(1);
+});
+
+test('charts altitude for the visible rows and follows filters', async ({ page }) => {
+  const chart = page.getByTestId('telemetry-chart');
+  await expect(chart).toBeVisible();
+  const rows = page.locator('[data-testid^="row-"]');
+  const bars = page.locator('[data-testid^="chart-bar-"]');
+  await expect(bars).toHaveCount(await rows.count());
+  // Filter to critical only — the chart must shrink to just those bars.
+  await page.getByTestId('filter-status-critical').click();
+  await expect(page.getByText('SAT-001')).toHaveCount(0);
+  await expect(bars).toHaveCount(await rows.count());
 });
 
 test('shows live metrics panel', async ({ page }) => {

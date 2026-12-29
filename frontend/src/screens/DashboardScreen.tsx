@@ -5,6 +5,7 @@ import { ErrorBanner } from '../components/ErrorBanner';
 import { FilterBar } from '../components/FilterBar';
 import { MetricsPanel } from '../components/MetricsPanel';
 import { Spinner } from '../components/Spinner';
+import { TelemetryChart } from '../components/TelemetryChart';
 import { TelemetryForm } from '../components/TelemetryForm';
 import { TelemetryTable } from '../components/TelemetryTable';
 import { useMetrics } from '../state/useMetrics';
@@ -50,13 +51,16 @@ export function DashboardScreen() {
           {state.loading && sorted.length === 0 ? (
             <Spinner />
           ) : (
-            <TelemetryTable
-              items={sorted}
-              sortKey={state.sortKey}
-              sortDir={state.sortDir}
-              onSort={tl.setSort}
-              onDelete={tl.removeEntry}
-            />
+            <>
+              <TelemetryChart items={sorted} />
+              <TelemetryTable
+                items={sorted}
+                sortKey={state.sortKey}
+                sortDir={state.sortDir}
+                onSort={tl.setSort}
+                onDelete={tl.removeEntry}
+              />
+            </>
           )}
 
           <View style={styles.pager}>
