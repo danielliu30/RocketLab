@@ -3,6 +3,8 @@
 Take-home: a REST API for satellite telemetry plus a web dashboard to view,
 filter, add, and delete entries. Component-by-component breakdown: [docs/DESIGN.md](docs/DESIGN.md).
 
+[![CI](https://github.com/danielliu30/RocketLab/actions/workflows/ci.yml/badge.svg)](https://github.com/danielliu30/RocketLab/actions/workflows/ci.yml)
+
 ![Dashboard](docs/dashboard.png)
 
 ## Stack
@@ -63,12 +65,16 @@ make dev-web        # expo web on :8081
 ## Testing
 
 ```bash
-make test           # backend pytest + frontend tsc + jest
+make lint           # ruff
+make test           # lint + backend pytest + frontend tsc + jest
 make smoke          # curl CRUD round-trip; BASE_URL=http://host:port to target elsewhere
 make e2e            # needs the compose stack up; Playwright drives the real UI
 make load           # load driver: req/s + p50/p95/p99 + status breakdown
 make test-all       # test + smoke
 ```
+
+`main` is protected: merges require the CI `backend`, `frontend`, and `smoke`
+checks green with a linear history (no force-push, no deletes).
 
 ## API
 
