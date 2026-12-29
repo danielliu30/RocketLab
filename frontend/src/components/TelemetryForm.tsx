@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { STATUSES, type Status, type TelemetryCreate } from '../api/types';
@@ -73,6 +73,13 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitError, setSubmitError] = useState('');
   const [uploadNote, setUploadNote] = useState<{ text: string; isError: boolean } | null>(null);
+  // The result note is transient — don't let a stale "3 CREATED" linger
+  // beside the button after the user has moved on.
+  useEffect(() => {
+    if (!uploadNote) return;
+    const t = setTimeout(() => setUploadNote(null), 10_000);
+    return () => clearTimeout(t);
+  }, [uploadNote]);
   // Entry-unit selectors — the wire contract stores canonical km / km/s;
   // picked units convert at submit time, nothing else changes.
   const [altUnit, setAltUnit] = useState<'km' | 'mi'>('km');
@@ -127,7 +134,14 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
   if (!open) {
     return (
       <View style={styles.actionRow}>
-        <Pressable style={styles.addButton} onPress={() => setOpen(true)} testID="open-form">
+        <Pressable
+          style={styles.addButton}
+          onPress={() => {
+            setUploadNote(null);
+            setOpen(true);
+          }}
+          testID="open-form"
+        >
           <Text style={styles.addButtonText}>+ ADD TELEMETRY ENTRY</Text>
         </Pressable>
         {onUpload ? (
@@ -197,6 +211,7 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
           <Text style={styles.nowButtonText}>NOW</Text>
         </Pressable>
       </View>
+      <Text style={styles.hint}>PICKER + NOW ENTER UTC · STORED AS …Z</Text>
       <View style={styles.row}>
         <View style={styles.half}>
           <Field
@@ -325,6 +340,7 @@ const styles = StyleSheet.create({
   uploadNote: { color: theme.colors.muted, fontSize: 11, letterSpacing: 0.5 },
   uploadError: { color: theme.colors.error },
   pickerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 },
+  hint: { color: theme.colors.muted, fontSize: 10, letterSpacing: 0.5, marginTop: 4 },
   nowButton: {
     borderColor: theme.colors.border,
     borderWidth: 1,
