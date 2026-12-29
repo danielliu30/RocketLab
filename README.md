@@ -59,9 +59,10 @@ make dev-web        # expo web on :8081
 ## Testing
 
 ```bash
-make test           # backend pytest (38 tests) + frontend tsc + jest (34 tests)
+make test           # backend pytest + frontend tsc + jest
 make smoke          # curl CRUD round-trip; BASE_URL=http://host:port to target elsewhere
 make e2e            # needs the compose stack up; Playwright drives the real UI
+make load           # load driver: req/s + p50/p95/p99 + status breakdown
 make test-all       # test + smoke
 ```
 
@@ -86,6 +87,28 @@ Body for POST:
   "status": "healthy"
 }
 ```
+
+## Load testing
+
+`make load` runs `scripts/load.py`: concurrent GET reads then POST writes,
+reporting req/s, p50/p95/p99, and the status-code breakdown. Override with
+`make load ARGS="--reads 5000 --concurrency 50"`; add `--max-p99-ms` /
+`--min-rps` to fail non-zero for CI gating.
+
+Against the compose stack the rate limiter is active, so excess load sheds as
+`429` (by design — e.g. ~300 reads at c=20 admits ~85 and rejects ~215 fast).
+To measure the raw ceiling, run a limits-relaxed instance and point the driver
+at it:
+
+```bash
+cd backend && RATE_LIMIT_PER_SEC=100000 RATE_LIMIT_BURST=100000 \
+  MAX_IN_FLIGHT=500 ../.venv/bin/uvicorn app.main:app --port 8001
+make load ARGS="--base-url http://localhost:8001 --reads 5000 --writes 200 --concurrency 50"
+```
+
+Observed baseline (Docker Desktop, local): ~196 req/s reads (p99 ~560ms),
+~91 writes/s through the serialized SQLite write path. Each run's writes use a
+unique `SAT-LOAD-<ts>` id and persist — reseed with `docker compose down -v`.
 
 ## API contract
 
