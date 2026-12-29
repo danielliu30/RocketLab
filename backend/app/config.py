@@ -42,6 +42,14 @@ class Settings:
     processed_ttl_s: float = field(default_factory=lambda: _float("PROCESSED_TTL_S", 24 * 3600))
     idempotency_ttl_s: float = field(default_factory=lambda: _float("IDEMPOTENCY_TTL_S", 24 * 3600))
 
+    # Proxy trust: only use X-Forwarded-For when the immediate peer is trusted.
+    # "*" = trust any peer (fine for local compose; dangerous on public ingress).
+    trusted_proxies: tuple[str, ...] = field(
+        default_factory=lambda: tuple(
+            os.environ.get("TRUSTED_PROXIES", "").split(",")
+        ) if os.environ.get("TRUSTED_PROXIES") else ()
+    )
+
     cors_origins: tuple[str, ...] = field(
         default_factory=lambda: tuple(
             os.environ.get(

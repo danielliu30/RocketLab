@@ -53,3 +53,37 @@ async def test_body_size_cap(tmp_path):
             resp = await c.post("/telemetry", content=big,
                                 headers={"content-type": "application/json"})
             assert resp.status_code == 413
+
+
+async def test_xff_keys_buckets_per_client_ip(tmp_path):
+    """Behind a trusted proxy the limiter keys on X-Forwarded-For."""
+    settings = make_settings(
+        tmp_path, rate_limit_per_sec=0.1, rate_limit_burst=1,
+        trusted_proxies=("*",),
+    )
+    app = create_app(settings)
+    async with app.router.lifespan_context(app):
+        async with AsyncClient(transport=ASGITransport(app=app),
+                               base_url="http://t") as c:
+            a = {"x-forwarded-for": "1.1.1.1"}
+            b = {"x-forwarded-for": "2.2.2.2"}
+            assert (await c.get("/telemetry", headers=a)).status_code == 200
+            assert (await c.get("/telemetry", headers=a)).status_code == 429
+            # Different real client still admitted.
+            assert (await c.get("/telemetry", headers=b)).status_code == 200
+
+
+async def test_xff_ignored_when_peer_untrusted(tmp_path):
+    """No trusted proxies -> spoofed XFF can't steal another bucket."""
+    settings = make_settings(
+        tmp_path, rate_limit_per_sec=0.1, rate_limit_burst=1,
+    )
+    app = create_app(settings)
+    async with app.router.lifespan_context(app):
+        async with AsyncClient(transport=ASGITransport(app=app),
+                               base_url="http://t") as c:
+            assert (await c.get("/telemetry",
+                                headers={"x-forwarded-for": "1.1.1.1"})).status_code == 200
+            # Same peer bucket: drained regardless of spoofed XFF.
+            assert (await c.get("/telemetry",
+                                headers={"x-forwarded-for": "9.9.9.9"})).status_code == 429

@@ -7,6 +7,9 @@ services:
       DB_PATH: /srv/data/telemetry.db
       SEED: "1"
       CORS_ORIGINS: http://localhost:8088,http://localhost:8081
+      # All traffic arrives via the compose NAT gateway — trust X-Forwarded-For
+      # so the per-IP limiter keys on real clients, not the gateway.
+      TRUSTED_PROXIES: "*"
       # WEBHOOK_URL: http://your-consumer/hook   # optional outbox sink
     volumes:
       - telemetry-data:/srv/data

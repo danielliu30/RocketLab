@@ -33,20 +33,30 @@ class _Bucket:
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
-    def __init__(self, app, rate_per_sec: float, burst: int) -> None:
+    def __init__(self, app, rate_per_sec: float, burst: int,
+                 trusted_proxies: tuple[str, ...] = ()) -> None:
         super().__init__(app)
         self._rate = rate_per_sec
         self._burst = float(burst)
         self._write_rate = rate_per_sec / 2
         self._write_burst = max(1.0, burst / 2)
+        self._trusted = frozenset(trusted_proxies)
         self._readers: dict[str, _Bucket] = {}
         self._writers: dict[str, _Bucket] = {}
+
+    def _client_ip(self, request) -> str:
+        peer = request.client.host if request.client else "unknown"
+        if "*" in self._trusted or peer in self._trusted:
+            xff = request.headers.get("x-forwarded-for")
+            if xff:
+                return xff.split(",")[0].strip()  # leftmost = original client
+        return peer
 
     async def dispatch(self, request, call_next):
         if request.url.path == "/healthz":
             return await call_next(request)
 
-        ip = request.client.host if request.client else "unknown"
+        ip = self._client_ip(request)
         is_write = request.method in _WRITE_METHODS
         table = self._writers if is_write else self._readers
         burst = self._write_burst if is_write else self._burst

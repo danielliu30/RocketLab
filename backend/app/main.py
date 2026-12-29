@@ -70,6 +70,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         RateLimitMiddleware,
         rate_per_sec=settings.rate_limit_per_sec,
         burst=settings.rate_limit_burst,
+        trusted_proxies=settings.trusted_proxies,
     )
     app.add_middleware(
         CORSMiddleware,
