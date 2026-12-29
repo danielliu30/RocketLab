@@ -79,3 +79,13 @@ test('paginates to the next page', async ({ page, request }) => {
   await page.getByTestId('page-prev').click();
   await expect(page.getByText('PAGE 1 OF')).toBeVisible();
 });
+
+test('shows live metrics panel', async ({ page }) => {
+  const panel = page.getByTestId('metrics-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText('REQUESTS')).toBeVisible();
+  await expect(panel.getByText('OUTBOX PENDING')).toBeVisible();
+  // Counter values update live — requests climbs as the panel polls /metrics.
+  const requests = panel.getByTestId('metric-requests');
+  await expect(requests).not.toHaveText('0');
+});
