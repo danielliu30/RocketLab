@@ -238,3 +238,51 @@ async def test_batch_over_max_rows_rejected_early(client):
     )
     assert resp.status_code == 422
     assert "500" in resp.json()["detail"]
+
+
+async def test_satellite_id_max_length_boundary(client):
+    ok = {**ENTRY, "satelliteId": "S" * 64}
+    assert (await client.post("/telemetry", json=ok)).status_code == 201
+    too_long = {**ENTRY, "satelliteId": "S" * 65}
+    assert (await client.post("/telemetry", json=too_long)).status_code == 422
+
+
+async def test_satelliteid_filter_is_substring(client):
+    for i, sat in enumerate(("SAT-XA", "SAT-XB", "SAT-YC")):
+        await client.post(
+            "/telemetry",
+            json={**ENTRY, "satelliteId": sat, "timestamp": f"2026-12-28T14:{i}0:00Z"},
+        )
+    resp = await client.get("/telemetry", params={"satelliteId": "SAT-X"})
+    assert resp.json()["total"] == 2
+    resp2 = await client.get("/telemetry", params={"satelliteId": "NOPE-"})
+    assert resp2.json()["total"] == 0
+
+
+async def test_sort_desc_with_distinct_values(client):
+    for i, alt in enumerate([300.0, 100.0, 200.0]):
+        await client.post(
+            "/telemetry",
+            json={
+                **ENTRY,
+                "satelliteId": f"SAT-S{i}",
+                "altitude": alt,
+                "timestamp": f"2026-12-28T15:0{i}:00Z",
+            },
+        )
+    desc = (await client.get("/telemetry", params={"sort": "-altitude"})).json()
+    assert [r["altitude"] for r in desc["items"]] == [300.0, 200.0, 100.0]
+
+
+async def test_offset_timestamp_normalized_to_utc(client):
+    entry = {**ENTRY, "timestamp": "2026-12-28T17:00:00+05:00"}
+    resp = await client.post("/telemetry", json=entry)
+    assert resp.status_code == 201
+    assert resp.json()["timestamp"] == "2026-12-28T12:00:00Z"
+
+
+async def test_page_beyond_range_returns_empty(client):
+    resp = await client.get("/telemetry", params={"page": 999})
+    assert resp.status_code == 200
+    assert resp.json()["items"] == []
+    assert resp.json()["total"] == 0
