@@ -32,14 +32,23 @@ DEFAULT_SORT = "-timestamp"
 
 
 class TelemetryRepository:
-    def __init__(self, conn: aiosqlite.Connection) -> None:
+    def __init__(
+        self, conn: aiosqlite.Connection, read_conn: aiosqlite.Connection | None = None
+    ) -> None:
         self._conn = conn
+        # Reads go to a dedicated connection when one is provided: in WAL a
+        # reader holds its own snapshot and never queues behind the writer's
+        # transaction — and a SELECT can't peek at uncommitted write state,
+        # which it would if it ran on the writer's connection mid-transaction.
+        # With a single connection (in-memory DBs) _read falls back to _conn.
+        self._read = read_conn if read_conn is not None else conn
         self.write_lock = asyncio.Lock()
+        self.read_lock = asyncio.Lock()
 
     # ---- telemetry reads -------------------------------------------------
 
     async def get(self, telemetry_id: str) -> sqlite3.Row | None:
-        cur = await self._conn.execute(
+        cur = await self._read.execute(
             "SELECT * FROM telemetry WHERE id = ?", (telemetry_id,)
         )
         return await cur.fetchone()
@@ -47,7 +56,7 @@ class TelemetryRepository:
     async def get_by_natural_key(
         self, satellite_id: str, timestamp: str
     ) -> sqlite3.Row | None:
-        cur = await self._conn.execute(
+        cur = await self._read.execute(
             "SELECT * FROM telemetry WHERE satellite_id = ? AND timestamp = ?",
             (satellite_id, timestamp),
         )
@@ -90,9 +99,9 @@ class TelemetryRepository:
 
     async def stats(self) -> dict:
         """Gauge values for /metrics: table totals + outbox depth by state."""
-        cur = await self._conn.execute("SELECT COUNT(*) AS n FROM telemetry")
+        cur = await self._read.execute("SELECT COUNT(*) AS n FROM telemetry")
         total = (await cur.fetchone())["n"]
-        cur = await self._conn.execute(
+        cur = await self._read.execute(
             "SELECT"
             " SUM(CASE WHEN processed_at IS NOT NULL THEN 1 ELSE 0 END) AS done,"
             " SUM(CASE WHEN processed_at IS NULL AND next_attempt_at < '9999'"
@@ -231,7 +240,7 @@ class TelemetryRepository:
     # ---- idempotency keys ------------------------------------------------
 
     async def get_idempotency(self, key: str) -> sqlite3.Row | None:
-        cur = await self._conn.execute(
+        cur = await self._read.execute(
             "SELECT * FROM idempotency_keys WHERE key = ?", (key,)
         )
         return await cur.fetchone()
@@ -280,7 +289,7 @@ class TelemetryRepository:
     # ---- outbox relay ----------------------------------------------------
 
     async def fetch_pending(self, limit: int) -> list[sqlite3.Row]:
-        cur = await self._conn.execute(
+        cur = await self._read.execute(
             "SELECT * FROM outbox"
             " WHERE processed_at IS NULL AND next_attempt_at <= ?"
             " ORDER BY created_at LIMIT ?",
