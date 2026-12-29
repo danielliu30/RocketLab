@@ -38,7 +38,7 @@ RocketLab/
 │       ├── state/             # useTelemetry + useMetrics hooks
 │       ├── theme/             # mission-control design tokens
 │       └── utils/             # sort, validate, format
-├── docs/               # dashboard screenshot + demo videos
+├── docs/               # dashboard screenshot
 ├── e2e/                # Playwright specs (gate + per-component demo)
 └── scripts/            # smoke.sh (curl CRUD) + load.py (load driver)
 ```
@@ -76,22 +76,9 @@ make test-all       # test + smoke
 
 ### Demo videos
 
-Each API endpoint exercised through Swagger UI and every dashboard component
-walked through live — recorded per component:
-
-| API level (`docs/videos/api/`) | UI level (`docs/videos/ui/`) |
-|---|---|
-| [healthz](docs/videos/api/get-healthz-returns-liveness.webm) | [MetricsPanel](docs/videos/ui/metricspanel-shows-live-counters.webm) |
-| [metrics](docs/videos/api/get-metrics-returns-counters-and-gauges.webm) | [FilterBar](docs/videos/ui/filterbar-filters-by-satellite-and-status.webm) |
-| [list](docs/videos/api/get-telemetry-lists-entries.webm) | [TelemetryTable — sort](docs/videos/ui/telemetrytable-sorts-via-column-headers.webm) |
-| [filter](docs/videos/api/get-telemetry-filters-by-satelliteid.webm) | [TelemetryTable — delete](docs/videos/ui/telemetrytable-deletes-a-row.webm) |
-| [create](docs/videos/api/post-telemetry-creates-an-entry.webm) | [TelemetryForm — guards + submit](docs/videos/ui/telemetryform-guards-then-submits.webm) |
-| [get by id](docs/videos/api/get-telemetry-id-fetches-one-entry.webm) | [Pagination](docs/videos/ui/pagination-steps-through-pages.webm) |
-| [delete](docs/videos/api/delete-telemetry-id-removes-the-entry.webm) | [StatusBadge](docs/videos/ui/statusbadge-renders-per-status-colors.webm) |
-| | [ErrorBanner](docs/videos/ui/errorbanner-shows-on-unreachable-api-and-dismisses.webm) |
-| | [Spinner](docs/videos/ui/spinner-shows-while-loading.webm) |
-
-Regenerate: `make demo` (specs in `e2e/demo/`, output lands in `e2e/demo-results/`).
+`make demo` records a .webm per component — every API endpoint exercised
+through real Swagger UI, every dashboard component walked through live. Videos
+are test artifacts: they land in `e2e/demo-results/` (gitignored), not the repo.
 
 `main` is protected: merges require the CI `backend`, `frontend`, and `smoke`
 checks green with a linear history (no force-push, no deletes).
