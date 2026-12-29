@@ -46,19 +46,33 @@ async def create_telemetry(
     service=Depends(get_service),
     repo=Depends(get_repo),
 ):
+    # Claim the key before doing any work: concurrent requests with the same
+    # key can't both check-then-act — the INSERT OR IGNORE decides one owner.
     key = request.headers.get("idempotency-key")
+    claimed = False
     if key:
-        stored = await repo.get_idempotency(key)
-        if stored:
-            response.status_code = stored["status_code"]
-            response.headers["X-Idempotent-Replay"] = "true"
-            return Telemetry.model_validate_json(stored["response_json"])
+        claimed = await repo.claim_idempotency(key)
+        if not claimed:
+            stored = await repo.get_idempotency(key)
+            if stored["status_code"] != 0:
+                response.status_code = stored["status_code"]
+                response.headers["X-Idempotent-Replay"] = "true"
+                return Telemetry.model_validate_json(stored["response_json"])
+            raise ApiError(
+                409, "a request with this idempotency key is still in flight"
+            )
 
-    entry, created = await service.create(body)
+    try:
+        entry, created = await service.create(body)
+    except BaseException:
+        if claimed:
+            await repo.release_idempotency(key)
+        raise
+
     response.status_code = 201 if created else 200
     if not created:
         response.headers["X-Idempotent-Replay"] = "true"
-    if key:
+    if claimed:
         await repo.put_idempotency(key, response.status_code, entry.model_dump_json())
     return entry
 

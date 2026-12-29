@@ -1,5 +1,7 @@
 """Dedup: natural-key replay and Idempotency-Key replay."""
 
+import asyncio
+
 from httpx import ASGITransport, AsyncClient
 
 from app.main import create_app
@@ -57,6 +59,42 @@ async def test_seed_row_dedup_across_timestamp_formats(tmp_path):
             assert r.headers["x-idempotent-replay"] == "true"
             assert r.json()["id"] == "seed-001"
             assert (await c.get("/telemetry")).json()["total"] == before
+
+
+async def test_concurrent_same_key_requests_cannot_both_apply(client):
+    """The claim INSERT serializes under the write lock: one request owns the
+    key, the other sees it in flight instead of both applying the write."""
+    headers = {"Idempotency-Key": "race-1"}
+    bodies = [
+        {**ENTRY, "altitude": 500.0},
+        {**ENTRY, "altitude": 999.0},
+    ]
+    r1, r2 = await asyncio.gather(*(
+        client.post("/telemetry", json=b, headers=headers) for b in bodies
+    ))
+    statuses = sorted(r.status_code for r in (r1, r2))
+    assert statuses == [201, 409]
+    assert (await client.get("/telemetry")).json()["total"] == 1
+
+
+async def test_failed_claim_is_released_for_retry(app):
+    """If the handler fails after claiming, the key must not stay stuck as
+    in-flight — the client's retry gets to do the work."""
+    async def fail(_body):
+        raise RuntimeError("write blew up")
+
+    app.state.service.create = fail
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://test") as c:
+        headers = {"Idempotency-Key": "retry-me"}
+        resp = await c.post("/telemetry", json=ENTRY, headers=headers)
+        assert resp.status_code == 500
+
+        del app.state.service.create  # restore the bound method
+        retry = await c.post("/telemetry", json=ENTRY, headers=headers)
+        assert retry.status_code == 201
+        replay = await c.post("/telemetry", json=ENTRY, headers=headers)
+        assert replay.headers["x-idempotent-replay"] == "true"
 
 
 async def test_different_keys_create_rows(client):

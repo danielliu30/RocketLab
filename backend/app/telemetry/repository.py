@@ -151,14 +151,36 @@ class TelemetryRepository:
         )
         return await cur.fetchone()
 
+    async def claim_idempotency(self, key: str) -> bool:
+        """Insert a placeholder claim. True if this request owns the work;
+        False means the key is in flight (status_code=0) or already stored."""
+        async with self.write_lock:
+            cur = await self._conn.execute(
+                "INSERT OR IGNORE INTO idempotency_keys"
+                " (key, response_json, status_code, created_at)"
+                " VALUES (?, '', 0, ?)",
+                (key, _now()),
+            )
+            await self._conn.commit()
+            return cur.rowcount == 1
+
     async def put_idempotency(
         self, key: str, status_code: int, response_json: str
     ) -> None:
+        """Complete a claimed key with the response future calls replay."""
         async with self.write_lock:
             await self._conn.execute(
-                "INSERT OR IGNORE INTO idempotency_keys"
-                " (key, response_json, status_code, created_at) VALUES (?, ?, ?, ?)",
-                (key, response_json, status_code, _now()),
+                "UPDATE idempotency_keys SET response_json = ?, status_code = ?"
+                " WHERE key = ?",
+                (response_json, status_code, key),
+            )
+            await self._conn.commit()
+
+    async def release_idempotency(self, key: str) -> None:
+        """Drop a claim whose handler failed, so a retry can claim it fresh."""
+        async with self.write_lock:
+            await self._conn.execute(
+                "DELETE FROM idempotency_keys WHERE key = ?", (key,)
             )
             await self._conn.commit()
 
