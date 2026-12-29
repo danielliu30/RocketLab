@@ -294,6 +294,25 @@ describe('TelemetryChart', () => {
     expect(screen.getByText('SAT-002')).toBeTruthy();
   });
 
+  it('shows min–max for the hovered bar', () => {
+    render(<TelemetryChart items={items} />);
+    const bar = screen.getByTestId('chart-bar-SAT-001-healthy');
+    fireEvent(bar, 'hoverIn');
+    expect(screen.getByTestId('chart-tip-SAT-001-healthy')).toBeTruthy();
+    expect(screen.getByText('400.0 km – 600.0 km')).toBeTruthy();
+    fireEvent(bar, 'hoverOut');
+    expect(screen.queryByTestId('chart-tip-SAT-001-healthy')).toBeNull();
+  });
+
+  it('toggles the same tooltip on press for touch devices', () => {
+    render(<TelemetryChart items={items} />);
+    const bar = screen.getByTestId('chart-bar-SAT-002-degraded');
+    fireEvent.press(bar);
+    expect(screen.getByText('700.0 km – 700.0 km')).toBeTruthy();
+    fireEvent.press(bar);
+    expect(screen.queryByTestId('chart-tip-SAT-002-degraded')).toBeNull();
+  });
+
   it('legends only present statuses', () => {
     render(<TelemetryChart items={[items[0], items[2]]} />);
     expect(screen.getByText('HEALTHY')).toBeTruthy();

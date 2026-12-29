@@ -1,7 +1,9 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Status, Telemetry } from '../api/types';
 import { theme } from '../theme/theme';
+import { formatAltitude } from '../utils/format';
 
 const CHART_HEIGHT = 72;
 const STATUS_ORDER: Status[] = ['healthy', 'degraded', 'critical'];
@@ -21,6 +23,7 @@ interface StatusBar {
  * subset's average altitude (km), color = status. Follows the page's
  * filters/sort so the view and the chart stay in sync. */
 export function TelemetryChart({ items }: Props) {
+  const [hovered, setHovered] = useState<string | null>(null);
   if (items.length === 0) return null;
 
   // First-occurrence order keeps clusters aligned with the table's sort.
@@ -55,23 +58,39 @@ export function TelemetryChart({ items }: Props) {
         {clusters.map((c) => (
           <View key={c.satelliteId} style={styles.cluster}>
             <View style={styles.clusterBars}>
-              {c.bars.map((b) => (
-                <View key={b.status} style={styles.col}>
-                  <Text style={styles.value} numberOfLines={1}>
-                    {b.avg.toFixed(0)}
-                  </Text>
-                  <View
-                    style={[
-                      styles.bar,
-                      {
-                        height: Math.max(2, (b.avg / scale) * CHART_HEIGHT),
-                        backgroundColor: theme.status[b.status],
-                      },
-                    ]}
-                    testID={`chart-bar-${c.satelliteId}-${b.status}`}
-                  />
-                </View>
-              ))}
+              {c.bars.map((b) => {
+                const key = `${c.satelliteId}-${b.status}`;
+                return (
+                  <Pressable
+                    key={b.status}
+                    style={styles.col}
+                    onHoverIn={() => setHovered(key)}
+                    onHoverOut={() => setHovered(null)}
+                    onPress={() => setHovered((h) => (h === key ? null : key))}
+                  >
+                    {hovered === key ? (
+                      <View style={styles.tip} pointerEvents="none" testID={`chart-tip-${key}`}>
+                        <Text style={styles.tipText}>
+                          {formatAltitude(b.min)} – {formatAltitude(b.max)}
+                        </Text>
+                      </View>
+                    ) : null}
+                    <Text style={styles.value} numberOfLines={1}>
+                      {b.avg.toFixed(0)}
+                    </Text>
+                    <View
+                      style={[
+                        styles.bar,
+                        {
+                          height: Math.max(2, (b.avg / scale) * CHART_HEIGHT),
+                          backgroundColor: theme.status[b.status],
+                        },
+                      ]}
+                      testID={`chart-bar-${key}`}
+                    />
+                  </Pressable>
+                );
+              })}
             </View>
             <Text style={styles.label} numberOfLines={1}>
               {c.satelliteId}
@@ -111,18 +130,37 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     height: CHART_HEIGHT + 26, // bar area + value + satellite label
     marginTop: 10,
-    gap: 4,
+    gap: 16,
   },
   cluster: { flex: 1, alignItems: 'stretch' },
-  clusterBars: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
-  col: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
+  clusterBars: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 1,
+  },
+  col: { width: 26, alignItems: 'center', justifyContent: 'flex-end' },
+  tip: {
+    position: 'absolute',
+    top: -2,
+    alignSelf: 'center',
+    backgroundColor: theme.colors.panelAlt,
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    borderRadius: theme.radius,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    zIndex: 1,
+  },
+  tipText: { color: theme.colors.text, fontSize: 9, fontFamily: theme.mono as never },
   value: {
     color: theme.colors.text,
     fontSize: 9,
     fontFamily: theme.mono as never,
     marginBottom: 2,
   },
-  bar: { width: '70%', borderRadius: 2 },
+  bar: { width: '80%', borderRadius: 2 },
   label: {
     color: theme.colors.muted,
     fontSize: 8,
