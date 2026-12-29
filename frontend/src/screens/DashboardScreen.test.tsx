@@ -39,6 +39,5 @@ it('shows a new error after the previous one was dismissed', async () => {
   mocked.listTelemetry.mockRejectedValueOnce(new ApiError(0, 'second failure'));
   fireEvent.changeText(screen.getByTestId('filter-satellite'), 'SAT-X');
 
-  await screen.findByTestId('error-banner');
-  expect(screen.getByText('second failure')).toBeTruthy();
+  await screen.findByText('second failure');
 });

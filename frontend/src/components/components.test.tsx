@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { Metrics, Telemetry } from '../api/types';
+import { FilterBar } from './FilterBar';
 import { MetricsPanel } from './MetricsPanel';
 import { Spinner } from './Spinner';
 import { StatusBadge } from './StatusBadge';
@@ -104,6 +105,39 @@ describe('TelemetryTable', () => {
     fireEvent.press(getByTestId('delete-t1'));
     expect(onSort).toHaveBeenCalledWith('altitude');
     expect(onDelete).toHaveBeenCalledWith('t1');
+  });
+});
+
+describe('FilterBar', () => {
+  it('debounces rapid typing into a single onChange', () => {
+    jest.useFakeTimers();
+    try {
+      const onChange = jest.fn();
+      render(<FilterBar satelliteId="" status={null} onChange={onChange} />);
+      const field = screen.getByTestId('filter-satellite');
+      for (const text of ['S', 'SA', 'SAT']) fireEvent.changeText(field, text);
+      expect(onChange).not.toHaveBeenCalled();
+      act(() => jest.advanceTimersByTime(300));
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith({ satelliteId: 'SAT', status: null });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('flushes drafted text immediately when a status chip is pressed', () => {
+    jest.useFakeTimers();
+    try {
+      const onChange = jest.fn();
+      render(<FilterBar satelliteId="" status={null} onChange={onChange} />);
+      fireEvent.changeText(screen.getByTestId('filter-satellite'), 'SAT-9');
+      fireEvent.press(screen.getByTestId('filter-status-critical'));
+      expect(onChange).toHaveBeenCalledWith({ satelliteId: 'SAT-9', status: 'critical' });
+      act(() => jest.advanceTimersByTime(1000));
+      expect(onChange).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 

@@ -1,7 +1,10 @@
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { STATUSES, type Status } from '../api/types';
 import { theme } from '../theme/theme';
+
+const DEBOUNCE_MS = 300;
 
 interface Props {
   satelliteId: string;
@@ -10,12 +13,43 @@ interface Props {
 }
 
 export function FilterBar({ satelliteId, status, onChange }: Props) {
+  // The text field drafts locally so typing stays responsive; each keystroke
+  // otherwise fires a list request (one per character).
+  const [text, setText] = useState(satelliteId);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const statusRef = useRef(status);
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
+  useEffect(() => setText(satelliteId), [satelliteId]);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  const changeText = (value: string) => {
+    setText(value);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(
+      () => onChange({ satelliteId: value, status: statusRef.current }),
+      DEBOUNCE_MS,
+    );
+  };
+
+  const changeStatus = (s: Status | null) => {
+    // A pending debounce would resend stale text/status — flush now instead.
+    if (timer.current) clearTimeout(timer.current);
+    onChange({ satelliteId: text, status: s });
+  };
+
   return (
     <View style={styles.bar}>
       <TextInput
         style={styles.input}
-        value={satelliteId}
-        onChangeText={(text) => onChange({ satelliteId: text, status })}
+        value={text}
+        onChangeText={changeText}
         placeholder="Filter by satellite ID"
         placeholderTextColor={theme.colors.muted}
         autoCapitalize="characters"
@@ -28,7 +62,7 @@ export function FilterBar({ satelliteId, status, onChange }: Props) {
           return (
             <Pressable
               key={label}
-              onPress={() => onChange({ satelliteId, status: s })}
+              onPress={() => changeStatus(s)}
               style={[styles.segment, active && styles.segmentActive]}
               testID={`filter-status-${label.toLowerCase()}`}
             >
