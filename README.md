@@ -67,6 +67,16 @@ make dev-api        # uvicorn on :8000 (reload)
 make dev-web        # expo web on :8081
 ```
 
+Without `make` (any python3 / node on PATH):
+
+```bash
+python3 -m venv backend/.venv
+backend/.venv/bin/pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+backend/.venv/bin/uvicorn app.main:app --reload --port 8000 --app-dir backend
+
+cd frontend && npm ci && npx expo start --web --port 8081
+```
+
 ## Testing
 
 ```bash
