@@ -35,7 +35,9 @@ class TelemetryCreate(BaseModel):
         # strings like "1766900001"). The contract is ISO 8601 — gate on
         # fromisoformat before the lenient parser sees the value.
         if not isinstance(v, str):
-            raise ValueError("timestamp must be an ISO 8601 string")
+            raise ValueError(  # noqa: TRY004 — pydantic turns ValueError into 422; TypeError escapes
+                "timestamp must be an ISO 8601 string"
+            )
         try:
             datetime.fromisoformat(v)
         except ValueError:
