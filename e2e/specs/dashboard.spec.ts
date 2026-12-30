@@ -251,9 +251,13 @@ test('uploads a CSV and reports created and failed results', async ({ page }) =>
   await expect(page.getByTestId('upload-note')).toContainText('UPLOAD FAILED');
 });
 
-test('timestamp picker enters UTC and NOW fills an instant', async ({ page }) => {
+test('timestamp CAL + NOW enter UTC instants', async ({ page }) => {
   await page.getByTestId('open-form').click();
-  await expect(page.getByText('PICKER + NOW ENTER UTC · STORED AS …Z')).toBeVisible();
+  await expect(page.getByText('CAL + NOW ENTER UTC · STORED AS …Z')).toBeVisible();
+  // The native calendar lives on a hidden datetime-local input; CAL opens it.
+  const picker = page.locator('input[type="datetime-local"]');
+  await expect(picker).toBeAttached();
+  await expect(picker).toBeHidden();
   await page.getByTestId('ts-now').click();
   await expect(page.getByTestId('field-timestamp')).toHaveValue(/T\d{2}:\d{2}:\d{2}\.\d{3}Z/);
 });

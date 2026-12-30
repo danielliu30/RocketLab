@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { STATUSES, type Status, type TelemetryCreate } from '../api/types';
@@ -31,7 +31,6 @@ function Field({
   numeric,
   maxLength,
   trailing,
-  after,
 }: {
   label: string;
   hint?: string;
@@ -42,10 +41,8 @@ function Field({
   testID: string;
   numeric?: boolean;
   maxLength?: number;
-  /** Rendered inside the input box, right-aligned (unit chips, NOW). */
+  /** Rendered inside the input box, right-aligned (unit chips, NOW, CAL). */
   trailing?: ReactNode;
-  /** Rendered on the same line, outside the input box (date picker). */
-  after?: ReactNode;
 }) {
   return (
     <View style={styles.field}>
@@ -53,32 +50,29 @@ function Field({
         <Text style={styles.label}>{label} *</Text>
         {hint ? <Text style={styles.hint}>{hint}</Text> : null}
       </View>
-      <View style={styles.inputLine}>
-        <View style={[styles.inputWrap, error ? styles.inputError : null]}>
-          <TextInput
-            style={styles.input}
-            value={value}
-            // Numeric fields strip junk at the source; validateEntry is the
-            // backstop for what filtering lets through (e.g. a second '.').
-            onChangeText={(text) => onChange(numeric ? text.replace(/[^0-9.]/g, '') : text)}
-            placeholder={placeholder}
-            placeholderTextColor={theme.colors.muted}
-            autoCapitalize="none"
-            inputMode={numeric ? 'decimal' : 'text'}
-            maxLength={maxLength}
-            testID={testID}
-          />
-          {trailing}
-        </View>
-        {after}
+      <View style={[styles.inputWrap, error ? styles.inputError : null]}>
+        <TextInput
+          style={styles.input}
+          value={value}
+          // Numeric fields strip junk at the source; validateEntry is the
+          // backstop for what filtering lets through (e.g. a second '.').
+          onChangeText={(text) => onChange(numeric ? text.replace(/[^0-9.]/g, '') : text)}
+          placeholder={placeholder}
+          placeholderTextColor={theme.colors.muted}
+          autoCapitalize="none"
+          inputMode={numeric ? 'decimal' : 'text'}
+          maxLength={maxLength}
+          testID={testID}
+        />
+        {trailing}
       </View>
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
     </View>
   );
 }
 
-// Native <input type="datetime-local"> on web — selected, not typed. The text
-// field stays as the fallback/verbatim path.
+// Native <input type="datetime-local"> stays hidden — the CAL chip opens its
+// calendar popup via showPicker() so no ugly segmented input box renders.
 const DomDateTime =
   Platform.OS === 'web'
     ? (require('react-native-web') as { unstable_createElement?: any }).unstable_createElement
@@ -101,6 +95,7 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
   // picked units convert at submit time, nothing else changes.
   const [altUnit, setAltUnit] = useState<'km' | 'mi'>('km');
   const [velUnit, setVelUnit] = useState<'kms' | 'ms' | 'mph'>('kms');
+  const pickerRef = useRef<HTMLInputElement | null>(null);
 
   const pickCsv = () => {
     // Web-only file picker — a hidden <input type=file> driven imperatively.
@@ -192,43 +187,47 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
       />
       <Field
         label="TIMESTAMP"
-        hint="PICKER + NOW ENTER UTC · STORED AS …Z"
+        hint="CAL + NOW ENTER UTC · STORED AS …Z"
         value={input.timestamp}
         onChange={set('timestamp')}
         placeholder="2026-12-28T12:00:00Z"
         error={errors.timestamp}
         testID="field-timestamp"
         trailing={
-          <Pressable
-            style={styles.chip}
-            onPress={() => set('timestamp')(new Date().toISOString())}
-            testID="ts-now"
-          >
-            <Text style={styles.chipTextAccent}>NOW</Text>
-          </Pressable>
-        }
-        after={
-          DomDateTime
-            ? DomDateTime('input', {
-                type: 'datetime-local',
-                step: 1,
-                style: {
-                  backgroundColor: theme.colors.inputBg,
-                  color: theme.colors.text,
-                  border: `1px solid ${theme.colors.border}`,
-                  borderRadius: 6,
-                  padding: '8px 8px',
-                  fontFamily: 'monospace',
-                  fontSize: 12,
-                },
-                onChange: (e: any) => {
-                  const v = (e.target as HTMLInputElement).value;
-                  if (!v) return;
-                  const iso = new Date(v.length === 16 ? v + ':00Z' : v + 'Z').toISOString();
-                  if (iso) set('timestamp')(iso);
-                },
-              })
-            : null
+          <>
+            <Pressable
+              style={styles.chip}
+              onPress={() => pickerRef.current?.showPicker?.()}
+              testID="ts-cal"
+            >
+              <Text style={styles.chipTextAccent}>CAL</Text>
+            </Pressable>
+            <Pressable
+              style={styles.chip}
+              onPress={() => set('timestamp')(new Date().toISOString())}
+              testID="ts-now"
+            >
+              <Text style={styles.chipTextAccent}>NOW</Text>
+            </Pressable>
+            {DomDateTime
+              ? DomDateTime('input', {
+                  type: 'datetime-local',
+                  step: 1,
+                  // Hidden — its calendar popup opens via the CAL chip above.
+                  // Picked wall-time is treated as UTC (the `Z` we append).
+                  style: { display: 'none' },
+                  ref: (el: HTMLInputElement | null) => {
+                    pickerRef.current = el;
+                  },
+                  onChange: (e: any) => {
+                    const v = (e.target as HTMLInputElement).value;
+                    if (!v) return;
+                    const iso = new Date(v.length === 16 ? v + ':00Z' : v + 'Z').toISOString();
+                    if (iso) set('timestamp')(iso);
+                  },
+                })
+              : null}
+          </>
         }
       />
       <View style={styles.row}>
@@ -371,8 +370,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   hint: { color: theme.colors.muted, fontSize: 9, letterSpacing: 0.5 },
-  inputLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  // The box lives on the wrap so trailing controls (chips, NOW) sit inside it.
+  // The box lives on the wrap so trailing controls (chips, NOW, CAL) sit inside it.
   inputWrap: {
     flex: 1,
     flexDirection: 'row',
