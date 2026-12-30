@@ -251,10 +251,11 @@ test('uploads a CSV and reports created and failed results', async ({ page }) =>
   await expect(page.getByTestId('upload-note')).toContainText('UPLOAD FAILED');
 });
 
-test('timestamp CAL + NOW enter UTC instants', async ({ page }) => {
+test('timestamp calendar + NOW enter UTC instants', async ({ page }) => {
   await page.getByTestId('open-form').click();
-  await expect(page.getByText('CAL + NOW ENTER UTC · STORED AS …Z')).toBeVisible();
-  // The native calendar lives on a hidden datetime-local input; CAL opens it.
+  // The native calendar lives on a hidden datetime-local input; the
+  // calendar-icon button opens its popup.
+  await expect(page.getByTestId('ts-cal')).toBeVisible();
   const picker = page.locator('input[type="datetime-local"]');
   await expect(picker).toBeAttached();
   await expect(picker).toBeHidden();

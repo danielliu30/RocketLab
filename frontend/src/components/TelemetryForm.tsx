@@ -22,7 +22,6 @@ const EMPTY: FormInput = { satelliteId: '', timestamp: '', altitude: '', velocit
 
 function Field({
   label,
-  hint,
   value,
   onChange,
   placeholder,
@@ -31,9 +30,9 @@ function Field({
   numeric,
   maxLength,
   trailing,
+  after,
 }: {
   label: string;
-  hint?: string;
   value: string;
   onChange: (text: string) => void;
   placeholder: string;
@@ -41,32 +40,45 @@ function Field({
   testID: string;
   numeric?: boolean;
   maxLength?: number;
-  /** Rendered inside the input box, right-aligned (unit chips, NOW, CAL). */
+  /** Rendered inside the input box, right-aligned (unit chips, NOW). */
   trailing?: ReactNode;
+  /** Rendered on the same line, outside the input box (calendar button). */
+  after?: ReactNode;
 }) {
   return (
     <View style={styles.field}>
-      <View style={styles.labelRow}>
-        <Text style={styles.label}>{label} *</Text>
-        {hint ? <Text style={styles.hint}>{hint}</Text> : null}
-      </View>
-      <View style={[styles.inputWrap, error ? styles.inputError : null]}>
-        <TextInput
-          style={styles.input}
-          value={value}
-          // Numeric fields strip junk at the source; validateEntry is the
-          // backstop for what filtering lets through (e.g. a second '.').
-          onChangeText={(text) => onChange(numeric ? text.replace(/[^0-9.]/g, '') : text)}
-          placeholder={placeholder}
-          placeholderTextColor={theme.colors.muted}
-          autoCapitalize="none"
-          inputMode={numeric ? 'decimal' : 'text'}
-          maxLength={maxLength}
-          testID={testID}
-        />
-        {trailing}
+      <Text style={styles.label}>{label} *</Text>
+      <View style={styles.inputLine}>
+        <View style={[styles.inputWrap, error ? styles.inputError : null]}>
+          <TextInput
+            style={styles.input}
+            value={value}
+            // Numeric fields strip junk at the source; validateEntry is the
+            // backstop for what filtering lets through (e.g. a second '.').
+            onChangeText={(text) => onChange(numeric ? text.replace(/[^0-9.]/g, '') : text)}
+            placeholder={placeholder}
+            placeholderTextColor={theme.colors.muted}
+            autoCapitalize="none"
+            inputMode={numeric ? 'decimal' : 'text'}
+            maxLength={maxLength}
+            testID={testID}
+          />
+          {trailing}
+        </View>
+        {after}
       </View>
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
+    </View>
+  );
+}
+
+// Tiny calendar glyph drawn with views — no emoji/asset dependency.
+function CalendarIcon() {
+  return (
+    <View style={styles.calIcon}>
+      <View style={styles.calRing} />
+      <View style={[styles.calRing, styles.calRingRight]} />
+      <View style={styles.calHeader} />
     </View>
   );
 }
@@ -187,34 +199,37 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
       />
       <Field
         label="TIMESTAMP"
-        hint="CAL + NOW ENTER UTC · STORED AS …Z"
         value={input.timestamp}
         onChange={set('timestamp')}
         placeholder="2026-12-28T12:00:00Z"
         error={errors.timestamp}
         testID="field-timestamp"
         trailing={
+          <Pressable
+            style={styles.chip}
+            onPress={() => set('timestamp')(new Date().toISOString())}
+            testID="ts-now"
+          >
+            <Text style={styles.chipTextAccent}>NOW</Text>
+          </Pressable>
+        }
+        after={
           <>
             <Pressable
-              style={styles.chip}
+              style={styles.calBtn}
               onPress={() => pickerRef.current?.showPicker?.()}
+              accessibilityLabel="Pick a date"
               testID="ts-cal"
             >
-              <Text style={styles.chipTextAccent}>CAL</Text>
-            </Pressable>
-            <Pressable
-              style={styles.chip}
-              onPress={() => set('timestamp')(new Date().toISOString())}
-              testID="ts-now"
-            >
-              <Text style={styles.chipTextAccent}>NOW</Text>
+              <CalendarIcon />
             </Pressable>
             {DomDateTime
               ? DomDateTime('input', {
                   type: 'datetime-local',
                   step: 1,
-                  // Hidden — its calendar popup opens via the CAL chip above.
-                  // Picked wall-time is treated as UTC (the `Z` we append).
+                  // Hidden — the calendar button opens its popup via
+                  // showPicker(). Picked wall-time is treated as UTC (the
+                  // `Z` we append).
                   style: { display: 'none' },
                   ref: (el: HTMLInputElement | null) => {
                     pickerRef.current = el;
@@ -369,8 +384,8 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
     marginBottom: 4,
   },
-  hint: { color: theme.colors.muted, fontSize: 9, letterSpacing: 0.5 },
-  // The box lives on the wrap so trailing controls (chips, NOW, CAL) sit inside it.
+  inputLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // The box lives on the wrap so trailing controls (chips, NOW) sit inside it.
   inputWrap: {
     flex: 1,
     flexDirection: 'row',
@@ -393,6 +408,40 @@ const styles = StyleSheet.create({
   chipText: { color: theme.colors.muted, fontSize: 9, fontWeight: '700' },
   chipTextActive: { color: theme.colors.accent },
   chipTextAccent: { color: theme.colors.accent, fontSize: 10, fontWeight: '700', letterSpacing: 1 },
+  // Calendar button sits beside the timestamp input, matching its box height.
+  calBtn: {
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    borderRadius: theme.radius,
+    backgroundColor: theme.colors.inputBg,
+    paddingHorizontal: 10,
+    alignSelf: 'stretch',
+    justifyContent: 'center',
+  },
+  calIcon: {
+    width: 18,
+    height: 18,
+    borderColor: theme.colors.muted,
+    borderWidth: 1,
+    borderRadius: 3,
+    overflow: 'visible',
+  },
+  calHeader: {
+    backgroundColor: theme.colors.accent,
+    height: 4,
+    marginTop: 3,
+    marginHorizontal: -1,
+  },
+  calRing: {
+    position: 'absolute',
+    top: -3,
+    left: 3,
+    width: 2,
+    height: 5,
+    backgroundColor: theme.colors.muted,
+    borderRadius: 1,
+  },
+  calRingRight: { left: undefined, right: 3 },
   form: {
     backgroundColor: theme.colors.panel,
     borderColor: theme.colors.border,
