@@ -63,7 +63,9 @@ export function TelemetryChart({ items }: Props) {
                 return (
                   <Pressable
                     key={b.status}
-                    style={styles.col}
+                    // Lift the column while its tip is open so the tip
+                    // paints over neighbouring bars' labels.
+                    style={[styles.col, hovered === key && styles.colHovered]}
                     onHoverIn={() => setHovered(key)}
                     onHoverOut={() => setHovered(null)}
                     onPress={() => setHovered((h) => (h === key ? null : key))}
@@ -150,6 +152,7 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   col: { width: 26, alignItems: 'center', justifyContent: 'flex-end' },
+  colHovered: { zIndex: 2 },
   tip: {
     position: 'absolute',
     top: -2,
