@@ -38,7 +38,7 @@ RocketLab/
 │       ├── state/             # useTelemetry + useMetrics hooks
 │       ├── theme/             # colors/spacing constants
 │       └── utils/             # sort, validate, format
-├── docs/               # dashboard screenshot
+├── docs/               # DESIGN.md + dashboard screenshot
 ├── e2e/                # Playwright specs (gate + per-component demo)
 ├── samples/            # telemetry-batch.csv for the UPLOAD CSV flow
 └── scripts/            # smoke.sh (curl CRUD) + load.py (load driver)
@@ -90,15 +90,15 @@ checks green with a linear history (no force-push, no deletes).
 
 ## API
 
-| Method | Path | Notes |
-|---|---|---|
-| GET | `/telemetry` | `?satelliteId&status&sort&page&page_size` → `{items,total,page,page_size}`; `ETag`/`304` |
-| POST | `/telemetry` | 201 created; 200 + `X-Idempotent-Replay` when the same satellite+timestamp already exists; 409 if the same `Idempotency-Key` is still being processed |
-| POST | `/telemetry/batch` | `text/csv` body (header `satelliteId,timestamp,altitude,velocity,status`) → `{items,created,replayed}`; any malformed row 422s naming the line; ≤500 rows; all-or-nothing |
-| GET | `/telemetry/{id}` | 200 / 404 |
-| DELETE | `/telemetry/{id}` | 204 / 404 |
-| GET | `/healthz` | health check; not rate-limited or counted in metrics |
-| GET | `/metrics` | → `{uptime_s, requests_total, requests_by_route, requests_by_status, telemetry_total, outbox{pending,processed,dead_lettered}}`; feeds the dashboard's LIVE METRICS panel (3s poll) |
+| Method | Path               | Notes                                                                                                                                                                               |
+| ------ | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/telemetry`       | `?satelliteId&status&sort&page&page_size` → `{items,total,page,page_size}`; `ETag`/`304`                                                                                            |
+| POST   | `/telemetry`       | 201 created; 200 + `X-Idempotent-Replay` when the same satellite+timestamp already exists; 409 if the same `Idempotency-Key` is still being processed                               |
+| POST   | `/telemetry/batch` | `text/csv` body (header `satelliteId,timestamp,altitude,velocity,status`) → `{items,created,replayed}`; any malformed row 422s naming the line; ≤500 rows; all-or-nothing           |
+| GET    | `/telemetry/{id}`  | 200 / 404                                                                                                                                                                           |
+| DELETE | `/telemetry/{id}`  | 204 / 404                                                                                                                                                                           |
+| GET    | `/healthz`         | health check; not rate-limited or counted in metrics                                                                                                                                |
+| GET    | `/metrics`         | → `{uptime_s, requests_total, requests_by_route, requests_by_status, telemetry_total, outbox{pending,processed,dead_lettered}}`; feeds the dashboard's LIVE METRICS panel (3s poll) |
 
 Interactive API docs live at `/docs` (Swagger), `/redoc`, and the machine spec
 at `/openapi.json`.
@@ -150,8 +150,8 @@ curl "$API/metrics"
 Worth trying for the error paths:
 
 - **422** — a timestamp without a timezone, `altitude: -1`, a `sort` outside
-  `timestamp|altitude|velocity`, or a CSV row that fails validation (the error
-  names its line).
+  `timestamp|altitude|velocity|satelliteId|status`, or a CSV row that fails
+  validation (the error names its line).
 - **304** — grab the `ETag` response header from a `GET /telemetry`, then resend
   it: `curl -H "if-none-match: <etag>" "$API/telemetry"`.
 - **429** — burst it: `seq 200 | xargs -P20 -I{} curl -s -o /dev/null "$API/telemetry"`.
@@ -171,7 +171,7 @@ How to reach each UI state on `http://localhost:8088`:
   banner; `docker compose start api` recovers it. Dismiss it, then trigger a
   new error to see it come back.
 - **Submit error without losing the form** — stop the API, open `+ ADD
-  TELEMETRY ENTRY`, fill it, submit: the form stays open with your values and
+TELEMETRY ENTRY`, fill it, submit: the form stays open with your values and
   shows the failure inline.
 - **Delete confirm** — the ✕ on a row asks "are you sure?" on web; cancel
   keeps the row.
@@ -179,15 +179,16 @@ How to reach each UI state on `http://localhost:8088`:
   `3 CREATED · 0 REPLAYED`; a malformed CSV → `UPLOAD FAILED — line …`. The
   note clears itself after ~10s or when you open the form.
 - **Form guards** — submit empty → per-field messages; use the unit
-  selectors (mi, m/s, mph get converted to km / km/s); the date picker and
-  `NOW` enter UTC directly.
+  selectors (mi, m/s, mph get converted to km / km/s); the calendar button
+  beside the timestamp and `NOW` inside it enter UTC directly.
 - **Debounce** — type fast in the satellite box and watch the Network tab:
   one request, not one per keystroke.
 - **Page clamp** — with >10 rows, go to the last page and delete its only
   row: the pager snaps back instead of showing an empty page.
 - **Metrics pause** — the LIVE METRICS panel polls every 3s; switch to
   another tab and it stops polling while hidden.
-- **Chart** — bars follow the table: filter to `critical` or sort by
+- **Chart** — one cluster per satellite, a bar per status; hover a bar for
+  its min/max. It follows the table: filter to `critical` or sort by
   altitude and it recharts instantly.
 
 ## Load testing
@@ -276,9 +277,10 @@ Change policy:
 - `page_size` over the max (100) is clamped to 100 rather than rejected.
 - `satelliteId` filters as a substring match (the UI exposes free-text
   search); `status` is exact.
-- `sort` accepts `timestamp`/`altitude`/`velocity`, `-`-prefixed for descending
-  (default `-timestamp`); anything else is a 422. Sorting is server-side so it
-  orders the whole result set, not just the loaded page.
+- `sort` accepts `timestamp`/`altitude`/`velocity`/`satelliteId`/`status`,
+  `-`-prefixed for descending (default `-timestamp`); anything else is a 422.
+  Sorting is server-side so it orders the whole result set, not just the
+  loaded page.
 - No auth — per the spec. A real deployment would add at least an API key on
   POST/DELETE (see Risks).
 - Event delivery can repeat; the default receiver does nothing until
@@ -288,7 +290,7 @@ Change policy:
 
 - SQLite only allows one writer at a time — fine here; Postgres is the
   upgrade path (the schema is already constraint-based).
-- A `504` response means the request *may* still have been applied —
+- A `504` response means the request _may_ still have been applied —
   cancellation doesn't guarantee rollback. Retry safely: the same
   satellite+timestamp replays instead of duplicating, or send an
   `Idempotency-Key`.
