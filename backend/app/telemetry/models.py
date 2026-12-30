@@ -30,19 +30,22 @@ class TelemetryCreate(BaseModel):
 
     @field_validator("timestamp", mode="before")
     @classmethod
-    def _iso_only(cls, v) -> str:
+    def _iso_only(cls, v):
         # Pydantic also accepts Unix epochs (ints, floats, and numeric
-        # strings like "1766900001"). The contract is ISO 8601 — gate on
-        # fromisoformat before the lenient parser sees the value.
+        # strings). The contract is ISO 8601 — parse with fromisoformat
+        # ourselves and return the datetime, so pydantic never sees a bare
+        # digit string it could misread as an epoch ("20261228" is a valid
+        # compact date to fromisoformat but an epoch to pydantic → 1970).
+        if isinstance(v, datetime):
+            return v
         if not isinstance(v, str):
             raise ValueError(  # noqa: TRY004 — pydantic turns ValueError into 422; TypeError escapes
                 "timestamp must be an ISO 8601 string"
             )
         try:
-            datetime.fromisoformat(v)
+            return datetime.fromisoformat(v)
         except ValueError:
             raise ValueError("timestamp must be valid ISO 8601") from None
-        return v
 
     @field_validator("timestamp")
     @classmethod
