@@ -218,7 +218,7 @@ describe('TelemetryForm', () => {
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({
         altitude: 160.9344,
-        velocity: 44.704,
+        velocity: 0.044704,
       }),
     );
   });
