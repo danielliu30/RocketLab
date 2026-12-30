@@ -29,11 +29,11 @@ RocketLab/
 │   │   └── telemetry/         # models, repository, service, outbox, cache
 │   └── tests/                 # pytest per concern: api, validation, dedup,
 │                              # concurrency, rate limit, timeout, outbox,
-│                              # metrics, errors, contract
+│                              # metrics, errors, contract, cache
 ├── frontend/
 │   └── src/
 │       ├── api/               # retrying fetch client + types
-│       ├── components/        # table, altitude chart, filters, form, badge, banner, spinner, metrics panel
+│       ├── components/        # table, altitude chart, filters, form, badge, banner, spinner, sort header, metrics panel
 │       ├── screens/           # DashboardScreen
 │       ├── state/             # useTelemetry + useMetrics hooks
 │       ├── theme/             # color + radius constants
@@ -67,10 +67,12 @@ make dev-api        # uvicorn on :8000 (reload)
 make dev-web        # expo web on :8081
 ```
 
-Without `make` (any python3 / node on PATH):
+Without `make` (Python 3.13+ and node on PATH — the code targets py313;
+`make setup` uses whatever `python3` resolves to, so override with
+`PY=python3.13 make setup` if your default is older):
 
 ```bash
-python3 -m venv backend/.venv
+python3.13 -m venv backend/.venv
 backend/.venv/bin/pip install -r backend/requirements.txt -r backend/requirements-dev.txt
 backend/.venv/bin/uvicorn app.main:app --reload --port 8000 --app-dir backend
 
@@ -315,6 +317,31 @@ Change policy:
   adding it without restructuring is in [docs/DESIGN.md](docs/DESIGN.md).
 - `EXPO_PUBLIC_API_URL` is baked into the web bundle at build time — changing
   the API origin requires a rebuild (compose build arg).
+
+### Open issues
+
+Verified against the running stack — fixes not yet shipped:
+
+- `timestamp` accepts digit-only strings like `"20261228"` — Pydantic parses
+  them as Unix epochs (stored as 1970). The ISO gate checks
+  `fromisoformat` but returns the raw string for Pydantic to re-parse.
+- Loose types coerce silently: `altitude: true` → `1.0`, `"550"` → `550.0`,
+  and a whitespace-only `satelliteId` passes `min_length=1`.
+- `page` has no upper bound — large values overflow SQLite's int64 offset
+  and return 500 instead of a clean 4xx/empty page.
+- The dashboard can show a stale filter: changing filters while an
+  add/delete/CSV save is in flight makes the post-save refetch use the
+  render-time filters (`useTelemetry.ts` closure).
+- `SEED=1` re-inserts missing seed rows on every boot — a deleted seed row
+  comes back on API restart (insert-if-missing, not once-ever).
+- The ETag/read-cache version resets on restart — a pre-restart ETag can get
+  a 304 against changed data (the tag is `sha1(version:key)` and ignores the
+  payload).
+- A write landing between a list query's DB read and cache fill can re-cache
+  the pre-write page until the next mutation (`service.list` tags the put
+  with the fill-time version).
+- CSV error row numbers count parsed records, not physical lines — blank
+  lines shift the reported row (`batch.py`).
 
 ## Configuration
 
