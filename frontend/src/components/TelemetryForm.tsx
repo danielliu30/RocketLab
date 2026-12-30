@@ -159,18 +159,18 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
     return (
       <View style={styles.actionRow}>
         <Pressable
-          style={styles.addButton}
+          style={styles.actionButton}
           onPress={() => {
             setUploadNote(null);
             setOpen(true);
           }}
           testID="open-form"
         >
-          <Text style={styles.addButtonText}>+ ADD TELEMETRY ENTRY</Text>
+          <Text style={styles.actionButtonText}>+ ADD TELEMETRY ENTRY</Text>
         </Pressable>
         {onUpload ? (
-          <Pressable style={styles.uploadButton} onPress={pickCsv} testID="upload-csv">
-            <Text style={styles.uploadButtonText}>⇪ UPLOAD CSV</Text>
+          <Pressable style={styles.actionButton} onPress={pickCsv} testID="upload-csv">
+            <Text style={styles.actionButtonText}>⇪ UPLOAD CSV</Text>
           </Pressable>
         ) : null}
         {uploadNote ? (
@@ -352,7 +352,7 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
 }
 
 const styles = StyleSheet.create({
-  addButton: {
+  actionButton: {
     borderColor: theme.colors.border,
     borderWidth: 1,
     borderRadius: theme.radius,
@@ -360,22 +360,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     alignItems: 'center',
   },
-  addButtonText: { color: theme.colors.text, fontSize: 12, fontWeight: '700', letterSpacing: 1 },
-  actionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
-  uploadButton: {
-    borderColor: theme.colors.border,
-    borderWidth: 1,
-    borderRadius: theme.radius,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    alignItems: 'center',
-  },
-  uploadButtonText: {
+  actionButtonText: {
     color: theme.colors.text,
     fontSize: 12,
     fontWeight: '700',
     letterSpacing: 1,
   },
+  actionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
   uploadNote: { color: theme.colors.muted, fontSize: 11, letterSpacing: 0.5 },
   uploadError: { color: theme.colors.error },
   labelRow: {

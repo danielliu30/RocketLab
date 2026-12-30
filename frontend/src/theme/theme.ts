@@ -20,7 +20,6 @@ export const theme = {
     degraded: '#F5A524',
     critical: '#F31260',
   } as const,
-  spacing: (n: number) => n * 4,
   radius: 6,
   mono: 'ui-monospace, SFMono-Regular, Menlo, monospace' as const,
 };

@@ -1,4 +1,4 @@
-import { api, ApiError, newIdempotencyKey, retryDelayMs, shouldRetry } from './client';
+import { api, newIdempotencyKey, retryDelayMs, shouldRetry } from './client';
 
 const okPage = { items: [], total: 0, page: 1, page_size: 20 };
 

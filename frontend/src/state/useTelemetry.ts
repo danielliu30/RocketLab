@@ -166,5 +166,5 @@ export function useTelemetry() {
   );
 
   // state.items arrives already ordered — sorting happens in the API query.
-  return { state, refresh, setFilters, setPage, setSort, addEntry, uploadCsv, removeEntry };
+  return { state, setFilters, setPage, setSort, addEntry, uploadCsv, removeEntry };
 }
