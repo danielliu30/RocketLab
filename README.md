@@ -16,7 +16,7 @@ filter, add, and delete entries. Component-by-component breakdown: [docs/DESIGN.
 
 ```
 RocketLab/
-├── Makefile          # one entry point: setup, dev, lint, test, smoke, e2e, demo, load
+├── Makefile          # one entry point: setup, dev, lint, test, smoke, e2e, load
 ├── docker-compose.yml
 ├── backend/
 │   ├── openapi.json         # frozen API contract (see "API contract")
@@ -39,7 +39,7 @@ RocketLab/
 │       ├── theme/             # color + radius constants
 │       └── utils/             # sort, validate, format
 ├── docs/               # DESIGN.md + dashboard screenshot
-├── e2e/                # Playwright specs (gate + per-component demo)
+├── e2e/                # Playwright gate specs
 ├── samples/            # telemetry-batch.csv for the UPLOAD CSV flow
 └── scripts/            # smoke.sh (curl CRUD) + load.py (load driver)
 ```
@@ -84,16 +84,9 @@ make lint           # ruff check + ruff format --check + prettier --check
 make test           # lint + backend pytest + frontend tsc + jest
 make smoke          # creates/reads/deletes a row over HTTP; BASE_URL=http://host:port to target elsewhere
 make e2e            # needs the compose stack up; Playwright drives the real UI
-make demo           # per-component walkthroughs; each test records a .webm
 make load           # load driver: req/s + p50/p95/p99 + status breakdown
 make test-all       # test + smoke
 ```
-
-### Demo videos
-
-`make demo` records a .webm per component — every API endpoint exercised
-through real Swagger UI, every dashboard component walked through live. Videos
-are test artifacts: they land in `e2e/demo-results/` (gitignored), not the repo.
 
 `main` is protected: merges require the CI `backend`, `frontend`, and `smoke`
 checks green with a linear history (no force-push, no deletes).
@@ -127,8 +120,7 @@ Body for POST:
 
 ### Try it
 
-Copy-paste against the running stack (or click through `/docs` — the demo
-videos do exactly that):
+Copy-paste against the running stack (or click through `/docs`):
 
 ```bash
 API=http://localhost:8000
@@ -315,6 +307,8 @@ Change policy:
   adding it without restructuring is in [docs/DESIGN.md](docs/DESIGN.md).
 - `EXPO_PUBLIC_API_URL` is baked into the web bundle at build time — changing
   the API origin requires a rebuild (compose build arg).
+- Nothing is hosted yet — deploying the compose stack to a container host
+  (e.g. Render/Fly.io) for a live demo URL is planned future work.
 
 ## Configuration
 
