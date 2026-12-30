@@ -155,8 +155,8 @@ const styles = StyleSheet.create({
     top: -2,
     // Wider than the 26px column so the label + value fit on one line;
     // negative left keeps it centered over the bar.
-    width: 92,
-    left: -33,
+    width: 104,
+    left: -39,
     backgroundColor: theme.colors.panelAlt,
     borderColor: theme.colors.border,
     borderWidth: 1,
