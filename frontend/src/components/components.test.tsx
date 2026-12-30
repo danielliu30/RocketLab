@@ -299,7 +299,10 @@ describe('TelemetryChart', () => {
     const bar = screen.getByTestId('chart-bar-SAT-001-healthy');
     fireEvent(bar, 'hoverIn');
     expect(screen.getByTestId('chart-tip-SAT-001-healthy')).toBeTruthy();
-    expect(screen.getByText('400.0 km – 600.0 km')).toBeTruthy();
+    expect(screen.getByText('MIN')).toBeTruthy();
+    expect(screen.getByText('MAX')).toBeTruthy();
+    expect(screen.getByText('400.0 km')).toBeTruthy();
+    expect(screen.getByText('600.0 km')).toBeTruthy();
     fireEvent(bar, 'hoverOut');
     expect(screen.queryByTestId('chart-tip-SAT-001-healthy')).toBeNull();
   });
@@ -308,7 +311,8 @@ describe('TelemetryChart', () => {
     render(<TelemetryChart items={items} />);
     const bar = screen.getByTestId('chart-bar-SAT-002-degraded');
     fireEvent.press(bar);
-    expect(screen.getByText('700.0 km – 700.0 km')).toBeTruthy();
+    // Single-entry subset: min and max both read 700.0 km.
+    expect(screen.getAllByText('700.0 km')).toHaveLength(2);
     fireEvent.press(bar);
     expect(screen.queryByTestId('chart-tip-SAT-002-degraded')).toBeNull();
   });

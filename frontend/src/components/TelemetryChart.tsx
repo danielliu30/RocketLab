@@ -70,9 +70,14 @@ export function TelemetryChart({ items }: Props) {
                   >
                     {hovered === key ? (
                       <View style={styles.tip} pointerEvents="none" testID={`chart-tip-${key}`}>
-                        <Text style={styles.tipText}>
-                          {formatAltitude(b.min)} – {formatAltitude(b.max)}
-                        </Text>
+                        <View style={styles.tipRow}>
+                          <Text style={styles.tipLabel}>MIN</Text>
+                          <Text style={styles.tipText}>{formatAltitude(b.min)}</Text>
+                        </View>
+                        <View style={styles.tipRow}>
+                          <Text style={styles.tipLabel}>MAX</Text>
+                          <Text style={styles.tipText}>{formatAltitude(b.max)}</Text>
+                        </View>
                       </View>
                     ) : null}
                     <Text style={styles.value} numberOfLines={1}>
@@ -152,6 +157,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
     paddingVertical: 2,
     zIndex: 1,
+  },
+  tipRow: { flexDirection: 'row', alignItems: 'baseline', gap: 5 },
+  tipLabel: {
+    color: theme.colors.muted,
+    fontSize: 8,
+    fontWeight: '700',
+    letterSpacing: 1,
+    width: 24,
   },
   tipText: { color: theme.colors.text, fontSize: 9, fontFamily: theme.mono as never },
   value: {
