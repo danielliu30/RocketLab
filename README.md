@@ -338,8 +338,9 @@ Verified against the running stack — fixes not yet shipped:
 ## Configuration
 
 All backend knobs are env vars (see `backend/app/config.py`): `DB_PATH`, `SEED`,
-`RATE_LIMIT_PER_SEC`, `RATE_LIMIT_BURST`, `MAX_IN_FLIGHT`, `REQUEST_TIMEOUT_S`,
-`MAX_BODY_BYTES`, `MAX_PAGE_SIZE`, `WEBHOOK_URL`, `RELAY_*`, `CORS_ORIGINS`,
+`RATE_LIMIT_PER_SEC`, `RATE_LIMIT_BURST`, `MAX_IN_FLIGHT`, `OVERLOAD_WAIT_S`,
+`REQUEST_TIMEOUT_S`, `MAX_BODY_BYTES`, `MAX_PAGE_SIZE`, `WEBHOOK_URL`, `RELAY_*`,
+`PROCESSED_TTL_S`, `IDEMPOTENCY_TTL_S`, `CORS_ORIGINS`,
 `TRUSTED_PROXIES` (comma-separated proxy IPs whose `X-Forwarded-For` header is
 trusted for rate limiting; `*` = trust any peer — compose sets it since
 traffic arrives through Docker's NAT gateway).
