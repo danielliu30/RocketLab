@@ -143,7 +143,7 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
       // Convert the picked entry unit to canonical km / km/s before POST.
       altitude: Number(input.altitude) * (altUnit === 'mi' ? 1.609344 : 1),
       velocity:
-        Number(input.velocity) * (velUnit === 'ms' ? 0.001 : velUnit === 'mph' ? 0.44704 : 1),
+        Number(input.velocity) * (velUnit === 'ms' ? 0.001 : velUnit === 'mph' ? 0.00044704 : 1),
       status: input.status as Status,
     });
     if (failed) {
