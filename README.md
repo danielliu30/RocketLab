@@ -36,7 +36,7 @@ RocketLab/
 │       ├── components/        # table, altitude chart, filters, form, badge, banner, spinner, metrics panel
 │       ├── screens/           # DashboardScreen
 │       ├── state/             # useTelemetry + useMetrics hooks
-│       ├── theme/             # colors/spacing constants
+│       ├── theme/             # color + radius constants
 │       └── utils/             # sort, validate, format
 ├── docs/               # DESIGN.md + dashboard screenshot
 ├── e2e/                # Playwright specs (gate + per-component demo)
