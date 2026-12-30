@@ -385,6 +385,9 @@
             },
             "description": "Successful Response"
           },
+          "409": {
+            "description": "Idempotency key still in flight, or an entry at the same satelliteId+timestamp already exists with different values"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -423,6 +426,9 @@
               }
             },
             "description": "Successful Response"
+          },
+          "409": {
+            "description": "A row's satelliteId+timestamp already exists with different values"
           },
           "422": {
             "content": {

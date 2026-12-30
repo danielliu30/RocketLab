@@ -17,6 +17,7 @@ from app.telemetry.models import (
     TelemetryCreate,
     TelemetryPage,
 )
+from app.telemetry.repository import DuplicateConflictError
 
 router = APIRouter()
 
@@ -63,7 +64,16 @@ async def list_telemetry(
     return result
 
 
-@router.post("/telemetry", response_model=Telemetry)
+@router.post(
+    "/telemetry",
+    response_model=Telemetry,
+    responses={
+        409: {
+            "description": "Idempotency key still in flight, or an entry at the "
+            "same satelliteId+timestamp already exists with different values"
+        }
+    },
+)
 async def create_telemetry(
     request: Request,
     response: Response,
@@ -88,7 +98,12 @@ async def create_telemetry(
             )
 
     try:
-        entry, created = await service.create(body)
+        try:
+            entry, created = await service.create(body)
+        except DuplicateConflictError as e:
+            # Same key + different values is a conflict — the caller needs to
+            # know their new data was NOT stored, unlike a clean replay.
+            raise ApiError(409, str(e)) from e
     except BaseException:
         if claimed:
             await repo.release_idempotency(key)
@@ -102,7 +117,15 @@ async def create_telemetry(
     return entry
 
 
-@router.post("/telemetry/batch", response_model=TelemetryBatchResult)
+@router.post(
+    "/telemetry/batch",
+    response_model=TelemetryBatchResult,
+    responses={
+        409: {
+            "description": "A row's satelliteId+timestamp already exists with different values"
+        }
+    },
+)
 async def create_telemetry_batch(
     body: str = Body(media_type="text/csv"), service=Depends(get_service)
 ):
@@ -111,7 +134,11 @@ async def create_telemetry_batch(
     items = parse_csv(body)
     # One transaction for the whole file — dedup, outbox events, and cache
     # invalidation match single POSTs, but a mid-batch failure commits nothing.
-    results = await service.create_many(items)
+    # A same-key-different-values row conflicts (409) and rolls back the file.
+    try:
+        results = await service.create_many(items)
+    except DuplicateConflictError as e:
+        raise ApiError(409, str(e)) from e
     created = sum(1 for _, was_created in results if was_created)
     return TelemetryBatchResult(
         items=[entry for entry, _ in results],
