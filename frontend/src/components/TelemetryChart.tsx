@@ -72,11 +72,15 @@ export function TelemetryChart({ items }: Props) {
                       <View style={styles.tip} pointerEvents="none" testID={`chart-tip-${key}`}>
                         <View style={styles.tipRow}>
                           <Text style={styles.tipLabel}>MIN</Text>
-                          <Text style={styles.tipText}>{formatAltitude(b.min)}</Text>
+                          <Text style={styles.tipText} numberOfLines={1}>
+                            {formatAltitude(b.min)}
+                          </Text>
                         </View>
                         <View style={styles.tipRow}>
                           <Text style={styles.tipLabel}>MAX</Text>
-                          <Text style={styles.tipText}>{formatAltitude(b.max)}</Text>
+                          <Text style={styles.tipText} numberOfLines={1}>
+                            {formatAltitude(b.max)}
+                          </Text>
                         </View>
                       </View>
                     ) : null}
@@ -149,7 +153,10 @@ const styles = StyleSheet.create({
   tip: {
     position: 'absolute',
     top: -2,
-    alignSelf: 'center',
+    // Wider than the 26px column so the label + value fit on one line;
+    // negative left keeps it centered over the bar.
+    width: 92,
+    left: -33,
     backgroundColor: theme.colors.panelAlt,
     borderColor: theme.colors.border,
     borderWidth: 1,
