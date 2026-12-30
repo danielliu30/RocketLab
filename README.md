@@ -98,26 +98,6 @@ in `e2e/demo-results/` (gitignored), not the repo. `walkthrough.spec.ts` is
 the continuous version — one test, one video: the main dashboard flow
 (view, filter, add, delete) plus the four API endpoints exercised in Swagger.
 
-### Live demo
-
-A public URL for the running stack — dashboard + Swagger docs on one origin:
-
-```bash
-docker compose up -d   # stack must be up
-make demo-link         # builds a same-origin web bundle + gateway, starts ngrok
-# → prints e.g. https://<random>.ngrok-free.dev  (/ , /docs , /telemetry)
-```
-
-The dashboard's bundle normally calls `localhost:8000`, which a remote browser
-can't reach — `demo-link` builds a `rocketlab-web-demo` image with
-`EXPO_PUBLIC_API_URL=/api` and puts a throwaway nginx gateway
-(`scripts/demo-gateway.conf`) in front, so everything shares one ngrok
-endpoint. The stock `web` service on :8088 is untouched.
-
-The link lives only while the machine, stack, and ngrok are up — re-run
-`make demo-link` for a new URL. The API is unauthenticated (per the spec), so
-anyone with the link can add/delete entries; treat the URL as disposable.
-
 `main` is protected: merges require the CI `backend`, `frontend`, and `smoke`
 checks green with a linear history (no force-push, no deletes).
 
