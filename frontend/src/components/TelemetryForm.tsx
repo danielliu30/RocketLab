@@ -143,7 +143,7 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
       // Convert the picked entry unit to canonical km / km/s before POST.
       altitude: Number(input.altitude) * (altUnit === 'mi' ? 1.609344 : 1),
       velocity:
-        Number(input.velocity) * (velUnit === 'ms' ? 0.001 : velUnit === 'mph' ? 0.44704 : 1),
+        Number(input.velocity) * (velUnit === 'ms' ? 0.001 : velUnit === 'mph' ? 0.00044704 : 1),
       status: input.status as Status,
     });
     if (failed) {
@@ -457,6 +457,9 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    // minWidth 0 lets the input shrink past its content size so trailing
+    // unit chips / NOW stay inside the box on phone-width screens.
+    minWidth: 0,
     color: theme.colors.text,
     paddingHorizontal: 10,
     paddingVertical: 8,
@@ -465,8 +468,8 @@ const styles = StyleSheet.create({
   },
   inputError: { borderColor: theme.colors.error },
   errorText: { color: theme.colors.error, fontSize: 11, marginTop: 4 },
-  row: { flexDirection: 'row', gap: 10 },
-  half: { flex: 1 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  half: { flex: 1, minWidth: 220 },
   segmented: { flexDirection: 'row', gap: 6 },
   segment: {
     borderColor: theme.colors.border,

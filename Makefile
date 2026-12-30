@@ -1,7 +1,7 @@
 # RocketLab — one entry point for setup, dev, and every test layer.
 # Layers: `make test` (unit) -> `make smoke` (curl) -> `make e2e` (Playwright) -> `make test-all`.
 
-PY ?= /opt/homebrew/bin/python3
+PY ?= python3
 VENV := backend/.venv
 PIP := $(VENV)/bin/pip
 PYTEST := $(VENV)/bin/pytest
