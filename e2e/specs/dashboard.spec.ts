@@ -37,7 +37,7 @@ async function sendWithRetry(
 ) {
   for (let i = 0; i < 6; i++) {
     const r = await res();
-    if (r.status() !== 429 && r.status() < 500) return;
+    if (r.status() !== 429 && r.status() < 500) return r;
     const secs = Number(r.headers()['retry-after'] ?? '1');
     await new Promise((resolve) => setTimeout(resolve, Math.max(1, secs) * 1000));
   }
@@ -131,15 +131,18 @@ test('paginates to the next page', async ({ page, request }) => {
   // Push the total past one page (UI page size is 10). Unique timestamps
   // keep the seeding idempotent across reruns via natural-key dedup.
   for (let i = 0; i < 11; i++) {
-    const res = await request.post('http://localhost:8000/telemetry', {
-      data: {
-        satelliteId: 'SAT-PAGE',
-        timestamp: `2026-12-28T${10 + i}:00:00Z`,
-        altitude: 500 + i,
-        velocity: 7.5,
-        status: 'healthy',
-      },
-    });
+    // sendWithRetry — the write rate limit answers fast bursts with 429.
+    const res = await sendWithRetry(() =>
+      request.post('http://localhost:8000/telemetry', {
+        data: {
+          satelliteId: 'SAT-PAGE',
+          timestamp: `2026-12-28T${10 + i}:00:00Z`,
+          altitude: 500 + i,
+          velocity: 7.5,
+          status: 'healthy',
+        },
+      }),
+    );
     expect([200, 201]).toContain(res.status());
   }
   await page.reload();
@@ -167,6 +170,31 @@ test('keeps the form open with its values when the server rejects a submit', asy
   await page.getByTestId('submit-entry').click();
   await expect(page.getByTestId('submit-error')).toHaveText('rejected by server');
   await expect(page.getByTestId('field-satelliteId')).toHaveValue('SAT-FAIL');
+  await expect(page.getByTestId('telemetry-form')).toBeVisible();
+});
+
+test('conflicting resubmission shows an error and keeps the form open', async ({ page }) => {
+  // Same satellite+timestamp, different values -> 409, not a silent replay.
+  const sat = `SAT-CONF-${Date.now() % 1e6}`;
+  await page.getByTestId('open-form').click();
+  await page.getByTestId('field-satelliteId').fill(sat);
+  await page.getByTestId('field-timestamp').fill('2026-12-30T10:00:00Z');
+  await page.getByTestId('field-altitude').fill('500');
+  await page.getByTestId('field-velocity').fill('7.5');
+  await page.getByTestId('form-status-healthy').click();
+  await page.getByTestId('submit-entry').click();
+  await expect(page.getByTestId('telemetry-form')).toBeHidden();
+
+  await page.getByTestId('open-form').click();
+  await page.getByTestId('field-satelliteId').fill(sat);
+  await page.getByTestId('field-timestamp').fill('2026-12-30T10:00:00Z');
+  await page.getByTestId('field-altitude').fill('999');
+  await page.getByTestId('field-velocity').fill('7.5');
+  await page.getByTestId('form-status-healthy').click();
+  await page.getByTestId('submit-entry').click();
+  await expect(page.getByTestId('submit-error')).toContainText(
+    'already exists with different values',
+  );
   await expect(page.getByTestId('telemetry-form')).toBeVisible();
 });
 
@@ -205,15 +233,17 @@ test('clamps back to the last page when a delete empties the current one', async
   // Run-unique timestamps — fixed ones would dedup-replay against leftovers.
   const base = Date.now();
   for (let i = 0; i < toAdd; i++) {
-    const res = await request.post(`${API}/telemetry`, {
-      data: {
-        satelliteId: 'SAT-CLAMP',
-        timestamp: new Date(base + i * 60_000).toISOString(),
-        altitude: 500 + i,
-        velocity: 7.5,
-        status: 'healthy',
-      },
-    });
+    const res = await sendWithRetry(() =>
+      request.post(`${API}/telemetry`, {
+        data: {
+          satelliteId: 'SAT-CLAMP',
+          timestamp: new Date(base + i * 60_000).toISOString(),
+          altitude: 500 + i,
+          velocity: 7.5,
+          status: 'healthy',
+        },
+      }),
+    );
     expect([200, 201]).toContain(res.status());
   }
   const lastPage = Math.ceil((snapshot.length + toAdd) / 10);

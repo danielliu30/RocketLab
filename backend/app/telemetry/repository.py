@@ -9,8 +9,30 @@ from datetime import UTC, datetime, timedelta
 import aiosqlite
 
 
+class DuplicateConflictError(Exception):
+    """A row exists at the same natural key (satellite_id, timestamp) but with
+    different values — that is a conflict, not an idempotent replay."""
+
+    def __init__(self, satellite_id: str, timestamp: str) -> None:
+        self.satellite_id = satellite_id
+        self.timestamp = timestamp
+        super().__init__(
+            f"entry for {satellite_id} at {timestamp} already exists with different values"
+        )
+
+
 def _now() -> str:
     return datetime.now(UTC).isoformat()
+
+
+def _values_differ(candidate: dict, existing) -> bool:
+    """satellite_id + timestamp are equal by construction (that's the ON
+    CONFLICT key); the payload fields decide replay vs conflict."""
+    return (
+        candidate["altitude"] != existing["altitude"]
+        or candidate["velocity"] != existing["velocity"]
+        or candidate["status"] != existing["status"]
+    )
 
 
 def _escape_like(value: str) -> str:
@@ -171,6 +193,12 @@ class TelemetryRepository:
                         (row["satellite_id"], row["timestamp"]),
                     )
                     effective = await dup.fetchone()
+                    # Same key + different values is a conflict, not a replay —
+                    # raise inside the transaction so nothing is committed.
+                    if _values_differ(row, effective):
+                        raise DuplicateConflictError(
+                            row["satellite_id"], row["timestamp"]
+                        )
                 await self._conn.commit()
                 return created, effective
             except BaseException:
@@ -214,6 +242,12 @@ class TelemetryRepository:
                             (row["satellite_id"], row["timestamp"]),
                         )
                         effective = await dup.fetchone()
+                        # Conflict inside the transaction — raising here rolls
+                        # back every row already staged from the file.
+                        if _values_differ(row, effective):
+                            raise DuplicateConflictError(
+                                row["satellite_id"], row["timestamp"]
+                            )
                     results.append((created, effective))
                 await self._conn.commit()
                 return results

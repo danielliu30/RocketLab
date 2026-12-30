@@ -32,7 +32,9 @@ class TelemetryService:
         self._cache = cache
 
     async def create(self, payload: TelemetryCreate) -> tuple[Telemetry, bool]:
-        """Returns (entry, created). Natural-key dups replay the existing row."""
+        """Returns (entry, created). Identical natural-key dups replay the
+        existing row; same key with different values raises
+        DuplicateConflictError."""
         row = {
             "id": uuid.uuid4().hex,
             "satellite_id": payload.satelliteId,
@@ -53,7 +55,9 @@ class TelemetryService:
         self, payloads: list[TelemetryCreate]
     ) -> list[tuple[Telemetry, bool]]:
         """Atomic batch: all rows + outbox events in one transaction.
-        Per-payload (entry, created) in input order; dups replay."""
+        Per-payload (entry, created) in input order; identical dups replay, a
+        same-key different-values row raises DuplicateConflictError and rolls
+        the whole file back."""
         rows = []
         events = []
         for payload in payloads:

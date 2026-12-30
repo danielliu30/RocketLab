@@ -205,6 +205,34 @@ async def test_batch_dedup_replays(client):
     assert total == 1  # dup didn't create a second row
 
 
+async def test_batch_conflicting_row_fails_whole_file(client):
+    """Same key + different values inside a file conflicts (409) — and the
+    check runs inside the transaction, so even the good rows roll back."""
+    await client.post("/telemetry", json=ENTRY)
+    csv_text = _csv(
+        ("SAT-B9", "2026-12-28T15:00:00Z", 500.0, 7.5, "healthy"),
+        (ENTRY["satelliteId"], ENTRY["timestamp"], 999.0, 7.5, "healthy"),
+    )
+    resp = await client.post("/telemetry/batch", content=csv_text, headers=CSV_TYPE)
+    assert resp.status_code == 409
+    assert "SAT-T1" in resp.json()["detail"]
+    assert (await client.get("/telemetry?satelliteId=SAT-B9")).json()["total"] == 0
+    item = (await client.get("/telemetry?satelliteId=SAT-T1")).json()["items"][0]
+    assert item["altitude"] == 500.0
+
+
+async def test_batch_in_file_duplicate_different_values_conflicts(client):
+    """Two rows in one file claiming the same key with different values is
+    ambiguous — reject the file rather than picking a winner."""
+    csv_text = _csv(
+        ("SAT-BX", "2026-12-28T16:00:00Z", 500.0, 7.5, "healthy"),
+        ("SAT-BX", "2026-12-28T16:00:00Z", 600.0, 7.5, "healthy"),
+    )
+    resp = await client.post("/telemetry/batch", content=csv_text, headers=CSV_TYPE)
+    assert resp.status_code == 409
+    assert (await client.get("/telemetry?satelliteId=SAT-BX")).json()["total"] == 0
+
+
 async def test_batch_bad_row_names_line_number(client):
     csv_text = _csv(
         ("SAT-B1", "2026-12-28T12:00:00Z", 500.0, 7.5, "healthy"),

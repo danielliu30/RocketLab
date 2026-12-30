@@ -53,15 +53,47 @@ async def test_seed_row_dedup_across_timestamp_formats(tmp_path):
             json={
                 "satelliteId": "SAT-001",
                 "timestamp": "2026-12-27T08:15:00Z",
-                "altitude": 999.0,
-                "velocity": 9.9,
-                "status": "critical",
+                # seed-001's real values — identical payload replays,
+                # different values would conflict.
+                "altitude": 550.2,
+                "velocity": 7.6,
+                "status": "healthy",
             },
         )
         assert r.status_code == 200
         assert r.headers["x-idempotent-replay"] == "true"
         assert r.json()["id"] == "seed-001"
         assert (await c.get("/telemetry")).json()["total"] == before
+
+
+async def test_same_key_different_values_conflict(client):
+    """Same satellite+timestamp with different values is a 409, not a silent
+    replay — the caller must know their new data was not stored."""
+    r1 = await client.post("/telemetry", json=ENTRY)
+    assert r1.status_code == 201
+    r2 = await client.post("/telemetry", json={**ENTRY, "altitude": 700.0})
+    assert r2.status_code == 409
+    assert "SAT-T1" in r2.json()["detail"]
+    items = (await client.get("/telemetry")).json()["items"]
+    assert len(items) == 1
+    assert items[0]["altitude"] == 500.0  # the original row kept its values
+
+
+async def test_conflict_releases_idempotency_key(client):
+    """A 409 must not leave the key claimed in-flight — a corrected retry
+    under the same key gets to do the work."""
+    await client.post("/telemetry", json=ENTRY)
+    headers = {"Idempotency-Key": "conflict-k"}
+    r = await client.post(
+        "/telemetry", json={**ENTRY, "velocity": 9.9}, headers=headers
+    )
+    assert r.status_code == 409
+    retry = await client.post(
+        "/telemetry",
+        json={**ENTRY, "timestamp": "2026-12-28T13:00:00Z"},
+        headers=headers,
+    )
+    assert retry.status_code == 201
 
 
 async def test_concurrent_same_key_requests_cannot_both_apply(client):

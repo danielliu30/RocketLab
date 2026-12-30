@@ -100,15 +100,15 @@ checks green with a linear history (no force-push, no deletes).
 
 ## API
 
-| Method | Path               | Notes                                                                                                                                                                               |
-| ------ | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/telemetry`       | `?satelliteId&status&sort&page&page_size` → `{items,total,page,page_size}`; `ETag`/`304`                                                                                            |
-| POST   | `/telemetry`       | 201 created; 200 + `X-Idempotent-Replay` when the same satellite+timestamp already exists; 409 if the same `Idempotency-Key` is still being processed                               |
-| POST   | `/telemetry/batch` | `text/csv` body (header `satelliteId,timestamp,altitude,velocity,status`) → `{items,created,replayed}`; any malformed row 422s naming the line; ≤500 rows; all-or-nothing           |
-| GET    | `/telemetry/{id}`  | 200 / 404                                                                                                                                                                           |
-| DELETE | `/telemetry/{id}`  | 204 / 404                                                                                                                                                                           |
-| GET    | `/healthz`         | health check; not rate-limited or counted in metrics                                                                                                                                |
-| GET    | `/metrics`         | → `{uptime_s, requests_total, requests_by_route, requests_by_status, telemetry_total, outbox{pending,processed,dead_lettered}}`; feeds the dashboard's LIVE METRICS panel (3s poll) |
+| Method | Path               | Notes                                                                                                                                                                                                                      |
+| ------ | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/telemetry`       | `?satelliteId&status&sort&page&page_size` → `{items,total,page,page_size}`; `ETag`/`304`                                                                                                                                   |
+| POST   | `/telemetry`       | 201 created; 200 + `X-Idempotent-Replay` when the same satellite+timestamp+values already exists; 409 if the values differ or the same `Idempotency-Key` is still in flight                                                |
+| POST   | `/telemetry/batch` | `text/csv` body (header `satelliteId,timestamp,altitude,velocity,status`) → `{items,created,replayed}`; a malformed row 422s naming the line, a row whose key exists with different values 409s; ≤500 rows; all-or-nothing |
+| GET    | `/telemetry/{id}`  | 200 / 404                                                                                                                                                                                                                  |
+| DELETE | `/telemetry/{id}`  | 204 / 404                                                                                                                                                                                                                  |
+| GET    | `/healthz`         | health check; not rate-limited or counted in metrics                                                                                                                                                                       |
+| GET    | `/metrics`         | → `{uptime_s, requests_total, requests_by_route, requests_by_status, telemetry_total, outbox{pending,processed,dead_lettered}}`; feeds the dashboard's LIVE METRICS panel (3s poll)                                        |
 
 Interactive API docs live at `/docs` (Swagger), `/redoc`, and the machine spec
 at `/openapi.json`.
@@ -142,6 +142,7 @@ curl -X POST "$API/telemetry" -H 'content-type: application/json' \
   -d '{"satelliteId":"SAT-TRY","timestamp":"2026-12-29T10:00:00Z","altitude":500,"velocity":7.5,"status":"healthy"}'
 
 # Repeat the same POST -> 200 + X-Idempotent-Replay (same satellite+timestamp)
+# Same satellite+timestamp, different values -> 409 (your new data was NOT stored)
 # Same Idempotency-Key, different body -> the stored response replays
 # Two parallel POSTs sharing one key -> the loser gets 409 "still in flight"
 
@@ -245,8 +246,10 @@ Change policy:
 ## Correctness design
 
 - **No duplicates** — `UNIQUE(satellite_id, timestamp)` makes same satellite +
-  same timestamp the same entry: a resubmitted point returns the existing row
-  (`200` + `X-Idempotent-Replay: true`) instead of creating a copy.
+  same timestamp the same entry. A resubmit with identical values returns the
+  existing row (`200` + `X-Idempotent-Replay: true`); one with different values
+  gets `409` — silently claiming success while discarding the new data would be
+  worse than a loud conflict.
 - **Idempotency keys** — a `Idempotency-Key` header lets a retried POST get
   the stored answer instead of running twice; the web client's retry loop
   always sends one, so double-submit is safe. Keys expire after 24h.
