@@ -259,6 +259,17 @@ test('timestamp calendar + NOW enter UTC instants', async ({ page }) => {
   const picker = page.locator('input[type="datetime-local"]');
   await expect(picker).toBeAttached();
   await expect(picker).toBeHidden();
+  // The popup itself is browser chrome (unautomatable); fire the same
+  // change event it produces and check the field gets the UTC instant.
+  await picker.evaluate((el) => {
+    // Bypass React's instance-level value setter — it would update the
+    // value tracker and React would drop the event as a no-op.
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    setter.call(el, '2026-06-15T10:30');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await expect(page.getByTestId('field-timestamp')).toHaveValue('2026-06-15T10:30:00.000Z');
   await page.getByTestId('ts-now').click();
   await expect(page.getByTestId('field-timestamp')).toHaveValue(/T\d{2}:\d{2}:\d{2}\.\d{3}Z/);
 });
