@@ -457,6 +457,9 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    // minWidth 0 lets the input shrink past its content size so trailing
+    // unit chips / NOW stay inside the box on phone-width screens.
+    minWidth: 0,
     color: theme.colors.text,
     paddingHorizontal: 10,
     paddingVertical: 8,
@@ -465,8 +468,8 @@ const styles = StyleSheet.create({
   },
   inputError: { borderColor: theme.colors.error },
   errorText: { color: theme.colors.error, fontSize: 11, marginTop: 4 },
-  row: { flexDirection: 'row', gap: 10 },
-  half: { flex: 1 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  half: { flex: 1, minWidth: 220 },
   segmented: { flexDirection: 'row', gap: 6 },
   segment: {
     borderColor: theme.colors.border,

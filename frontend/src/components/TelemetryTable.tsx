@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { Telemetry } from '../api/types';
 import { theme } from '../theme/theme';
@@ -50,56 +50,68 @@ function Row({ item, onDelete }: { item: Telemetry; onDelete: (id: string) => vo
 
 export function TelemetryTable({ items, sortKey, sortDir, onSort, onDelete }: Props) {
   return (
-    <View style={styles.table}>
-      <View style={[styles.row, styles.header]}>
-        <SortHeader
-          label="SATELLITE ID"
-          sortKey="satelliteId"
-          activeKey={sortKey}
-          dir={sortDir}
-          onSort={onSort}
-        />
-        <SortHeader
-          label="TIMESTAMP"
-          sortKey="timestamp"
-          activeKey={sortKey}
-          dir={sortDir}
-          onSort={onSort}
-        />
-        <SortHeader
-          label="ALTITUDE"
-          sortKey="altitude"
-          activeKey={sortKey}
-          dir={sortDir}
-          onSort={onSort}
-        />
-        <SortHeader
-          label="VELOCITY"
-          sortKey="velocity"
-          activeKey={sortKey}
-          dir={sortDir}
-          onSort={onSort}
-        />
-        <SortHeader
-          label="STATUS"
-          sortKey="status"
-          activeKey={sortKey}
-          dir={sortDir}
-          onSort={onSort}
-        />
-        <View style={styles.delete} />
+    // Five columns can't shrink below ~660px without headers splitting
+    // mid-word and the badge colliding with delete — scroll horizontally
+    // instead of crushing the cells on phone-width viewports.
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.tableScroll}
+    >
+      <View style={styles.table}>
+        <View style={[styles.row, styles.header]}>
+          <SortHeader
+            label="SATELLITE ID"
+            sortKey="satelliteId"
+            activeKey={sortKey}
+            dir={sortDir}
+            onSort={onSort}
+          />
+          <SortHeader
+            label="TIMESTAMP"
+            sortKey="timestamp"
+            activeKey={sortKey}
+            dir={sortDir}
+            onSort={onSort}
+          />
+          <SortHeader
+            label="ALTITUDE"
+            sortKey="altitude"
+            activeKey={sortKey}
+            dir={sortDir}
+            onSort={onSort}
+          />
+          <SortHeader
+            label="VELOCITY"
+            sortKey="velocity"
+            activeKey={sortKey}
+            dir={sortDir}
+            onSort={onSort}
+          />
+          <SortHeader
+            label="STATUS"
+            sortKey="status"
+            activeKey={sortKey}
+            dir={sortDir}
+            onSort={onSort}
+          />
+          <View style={styles.delete} />
+        </View>
+        {items.length === 0 ? (
+          <Text style={styles.empty}>No telemetry entries match the current filters.</Text>
+        ) : (
+          items.map((item) => <Row key={item.id} item={item} onDelete={onDelete} />)
+        )}
       </View>
-      {items.length === 0 ? (
-        <Text style={styles.empty}>No telemetry entries match the current filters.</Text>
-      ) : (
-        items.map((item) => <Row key={item.id} item={item} onDelete={onDelete} />)
-      )}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  tableScroll: { flexGrow: 1 },
   table: {
+    flex: 1,
+    minWidth: 660,
     borderColor: theme.colors.border,
     borderWidth: 1,
     borderRadius: theme.radius,
