@@ -28,6 +28,22 @@ class TelemetryCreate(BaseModel):
             raise ValueError("satelliteId must not contain control characters")
         return v
 
+    @field_validator("timestamp", mode="before")
+    @classmethod
+    def _iso_only(cls, v) -> str:
+        # Pydantic also accepts Unix epochs (ints, floats, and numeric
+        # strings like "1766900001"). The contract is ISO 8601 — gate on
+        # fromisoformat before the lenient parser sees the value.
+        if not isinstance(v, str):
+            raise ValueError(  # noqa: TRY004 — pydantic turns ValueError into 422; TypeError escapes
+                "timestamp must be an ISO 8601 string"
+            )
+        try:
+            datetime.fromisoformat(v)
+        except ValueError:
+            raise ValueError("timestamp must be valid ISO 8601") from None
+        return v
+
     @field_validator("timestamp")
     @classmethod
     def _require_aware(cls, v: datetime) -> datetime:
