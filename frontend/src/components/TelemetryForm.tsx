@@ -314,14 +314,14 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
 
 const styles = StyleSheet.create({
   addButton: {
-    borderColor: theme.colors.accent,
+    borderColor: theme.colors.border,
     borderWidth: 1,
     borderRadius: theme.radius,
     paddingVertical: 10,
     paddingHorizontal: 14,
     alignItems: 'center',
   },
-  addButtonText: { color: theme.colors.accent, fontSize: 12, fontWeight: '700', letterSpacing: 1 },
+  addButtonText: { color: theme.colors.text, fontSize: 12, fontWeight: '700', letterSpacing: 1 },
   actionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
   uploadButton: {
     borderColor: theme.colors.border,
