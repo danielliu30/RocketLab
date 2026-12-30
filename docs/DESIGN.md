@@ -48,7 +48,7 @@ time, not the time spent waiting in line.
 | `db/seed.py`                     | Demo rows inserted only if missing — safe to re-run                                                                                                                                                                                                                                                                                                                                                                                              |
 
 Boundaries: routes never write SQL, the repository never sees HTTP, the
-service layer knows neither — that separation is what the 87 unit/API tests
+service layer knows neither — that separation is what the unit/API tests
 pin down.
 
 ## Frontend (`frontend/src/`)
