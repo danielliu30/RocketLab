@@ -96,7 +96,7 @@ test('API — POST /telemetry creates an entry', async ({ page, request }) => {
       null,
       2,
     ),
-    { delay: 12 },
+    { delay: 30 },
   );
   await beat(page, 600);
   await execute(block, '201');
@@ -134,7 +134,7 @@ test('API — POST /telemetry/batch accepts a CSV file', async ({ page, request 
     'satelliteId,timestamp,altitude,velocity,status\n' +
       'SAT-BULK-1,2026-12-29T14:00:00Z,505.2,7.51,healthy\n' +
       'SAT-BULK-2,2026-12-29T14:05:00Z,498.7,7.49,degraded\n',
-    { delay: 12 },
+    { delay: 30 },
   );
   await beat(page, 600);
   await execute(block, '200');
