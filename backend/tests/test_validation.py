@@ -12,6 +12,7 @@ from tests.conftest import ENTRY
         {"timestamp": "2026-12-28T12:00:00"},  # naive, no timezone
         {"timestamp": 1766900000},  # Unix epoch int — not ISO 8601
         {"timestamp": "1766900001"},  # epoch as numeric string
+        {"timestamp": "20261228"},  # compact date: parses naive → no timezone
         {"altitude": 0},
         {"altitude": -5},
         {"velocity": 0},
