@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { STATUSES, type Status, type TelemetryCreate } from '../api/types';
@@ -22,6 +22,7 @@ const EMPTY: FormInput = { satelliteId: '', timestamp: '', altitude: '', velocit
 
 function Field({
   label,
+  hint,
   value,
   onChange,
   placeholder,
@@ -29,8 +30,11 @@ function Field({
   testID,
   numeric,
   maxLength,
+  trailing,
+  after,
 }: {
   label: string;
+  hint?: string;
   value: string;
   onChange: (text: string) => void;
   placeholder: string;
@@ -38,23 +42,36 @@ function Field({
   testID: string;
   numeric?: boolean;
   maxLength?: number;
+  /** Rendered inside the input box, right-aligned (unit chips, NOW). */
+  trailing?: ReactNode;
+  /** Rendered on the same line, outside the input box (date picker). */
+  after?: ReactNode;
 }) {
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>{label} *</Text>
-      <TextInput
-        style={[styles.input, error ? styles.inputError : null]}
-        value={value}
-        // Numeric fields strip junk at the source; validateEntry is the
-        // backstop for what filtering lets through (e.g. a second '.').
-        onChangeText={(text) => onChange(numeric ? text.replace(/[^0-9.]/g, '') : text)}
-        placeholder={placeholder}
-        placeholderTextColor={theme.colors.muted}
-        autoCapitalize="none"
-        inputMode={numeric ? 'decimal' : 'text'}
-        maxLength={maxLength}
-        testID={testID}
-      />
+      <View style={styles.labelRow}>
+        <Text style={styles.label}>{label} *</Text>
+        {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+      </View>
+      <View style={styles.inputLine}>
+        <View style={[styles.inputWrap, error ? styles.inputError : null]}>
+          <TextInput
+            style={styles.input}
+            value={value}
+            // Numeric fields strip junk at the source; validateEntry is the
+            // backstop for what filtering lets through (e.g. a second '.').
+            onChangeText={(text) => onChange(numeric ? text.replace(/[^0-9.]/g, '') : text)}
+            placeholder={placeholder}
+            placeholderTextColor={theme.colors.muted}
+            autoCapitalize="none"
+            inputMode={numeric ? 'decimal' : 'text'}
+            maxLength={maxLength}
+            testID={testID}
+          />
+          {trailing}
+        </View>
+        {after}
+      </View>
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
     </View>
   );
@@ -175,43 +192,45 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
       />
       <Field
         label="TIMESTAMP"
+        hint="PICKER + NOW ENTER UTC · STORED AS …Z"
         value={input.timestamp}
         onChange={set('timestamp')}
         placeholder="2026-12-28T12:00:00Z"
         error={errors.timestamp}
         testID="field-timestamp"
+        trailing={
+          <Pressable
+            style={styles.chip}
+            onPress={() => set('timestamp')(new Date().toISOString())}
+            testID="ts-now"
+          >
+            <Text style={styles.chipTextAccent}>NOW</Text>
+          </Pressable>
+        }
+        after={
+          DomDateTime
+            ? DomDateTime('input', {
+                type: 'datetime-local',
+                step: 1,
+                style: {
+                  backgroundColor: theme.colors.inputBg,
+                  color: theme.colors.text,
+                  border: `1px solid ${theme.colors.border}`,
+                  borderRadius: 6,
+                  padding: '8px 8px',
+                  fontFamily: 'monospace',
+                  fontSize: 12,
+                },
+                onChange: (e: any) => {
+                  const v = (e.target as HTMLInputElement).value;
+                  if (!v) return;
+                  const iso = new Date(v.length === 16 ? v + ':00Z' : v + 'Z').toISOString();
+                  if (iso) set('timestamp')(iso);
+                },
+              })
+            : null
+        }
       />
-      <View style={styles.pickerRow}>
-        {DomDateTime
-          ? DomDateTime('input', {
-              type: 'datetime-local',
-              step: 1,
-              style: {
-                backgroundColor: theme.colors.panel,
-                color: theme.colors.text,
-                border: `1px solid ${theme.colors.border}`,
-                borderRadius: 4,
-                padding: '6px 8px',
-                fontFamily: 'monospace',
-                fontSize: 12,
-              },
-              onChange: (e: any) => {
-                const v = (e.target as HTMLInputElement).value;
-                if (!v) return;
-                const iso = new Date(v.length === 16 ? v + ':00Z' : v + 'Z').toISOString();
-                if (iso) set('timestamp')(iso);
-              },
-            })
-          : null}
-        <Pressable
-          style={styles.nowButton}
-          onPress={() => set('timestamp')(new Date().toISOString())}
-          testID="ts-now"
-        >
-          <Text style={styles.nowButtonText}>NOW</Text>
-        </Pressable>
-      </View>
-      <Text style={styles.hint}>PICKER + NOW ENTER UTC · STORED AS …Z</Text>
       <View style={styles.row}>
         <View style={styles.half}>
           <Field
@@ -222,21 +241,23 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
             error={errors.altitude}
             testID="field-altitude"
             numeric
+            trailing={
+              <View style={styles.chips}>
+                {(['km', 'mi'] as const).map((u) => (
+                  <Pressable
+                    key={u}
+                    style={[styles.chip, altUnit === u && styles.chipActive]}
+                    onPress={() => setAltUnit(u)}
+                    testID={`alt-unit-${u}`}
+                  >
+                    <Text style={[styles.chipText, altUnit === u && styles.chipTextActive]}>
+                      {u === 'km' ? 'KM' : 'MI'}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            }
           />
-          <View style={styles.unitRow}>
-            {(['km', 'mi'] as const).map((u) => (
-              <Pressable
-                key={u}
-                style={[styles.unitChip, altUnit === u && styles.unitChipActive]}
-                onPress={() => setAltUnit(u)}
-                testID={`alt-unit-${u}`}
-              >
-                <Text style={[styles.unitChipText, altUnit === u && styles.unitChipTextActive]}>
-                  {u === 'km' ? 'KM' : 'MI'}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
         </View>
         <View style={styles.half}>
           <Field
@@ -247,24 +268,28 @@ export function TelemetryForm({ submitting, onSubmit, onUpload }: Props) {
             error={errors.velocity}
             testID="field-velocity"
             numeric
+            trailing={
+              <View style={styles.chips}>
+                {(['kms', 'ms', 'mph'] as const).map((u) => (
+                  <Pressable
+                    key={u}
+                    style={[styles.chip, velUnit === u && styles.chipActive]}
+                    onPress={() => setVelUnit(u)}
+                    testID={`vel-unit-${u}`}
+                  >
+                    <Text style={[styles.chipText, velUnit === u && styles.chipTextActive]}>
+                      {u === 'kms' ? 'KM/S' : u === 'ms' ? 'M/S' : 'MPH'}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            }
           />
-          <View style={styles.unitRow}>
-            {(['kms', 'ms', 'mph'] as const).map((u) => (
-              <Pressable
-                key={u}
-                style={[styles.unitChip, velUnit === u && styles.unitChipActive]}
-                onPress={() => setVelUnit(u)}
-                testID={`vel-unit-${u}`}
-              >
-                <Text style={[styles.unitChipText, velUnit === u && styles.unitChipTextActive]}>
-                  {u === 'kms' ? 'KM/S' : u === 'ms' ? 'M/S' : 'MPH'}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
         </View>
       </View>
-      <Text style={styles.label}>HEALTH STATUS *</Text>
+      <View style={styles.labelRow}>
+        <Text style={styles.label}>HEALTH STATUS *</Text>
+      </View>
       <View style={styles.segmented}>
         {STATUSES.map((s) => {
           const active = input.status === s;
@@ -339,27 +364,37 @@ const styles = StyleSheet.create({
   },
   uploadNote: { color: theme.colors.muted, fontSize: 11, letterSpacing: 0.5 },
   uploadError: { color: theme.colors.error },
-  pickerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 },
-  hint: { color: theme.colors.muted, fontSize: 10, letterSpacing: 0.5, marginTop: 4 },
-  nowButton: {
+  labelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    marginBottom: 4,
+  },
+  hint: { color: theme.colors.muted, fontSize: 9, letterSpacing: 0.5 },
+  inputLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // The box lives on the wrap so trailing controls (chips, NOW) sit inside it.
+  inputWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: theme.colors.inputBg,
     borderColor: theme.colors.border,
     borderWidth: 1,
     borderRadius: theme.radius,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
+    paddingRight: 4,
   },
-  nowButtonText: { color: theme.colors.accent, fontSize: 11, fontWeight: '700', letterSpacing: 1 },
-  unitRow: { flexDirection: 'row', gap: 6, marginTop: 4 },
-  unitChip: {
+  chips: { flexDirection: 'row', gap: 4 },
+  chip: {
     borderColor: theme.colors.border,
     borderWidth: 1,
-    borderRadius: theme.radius,
-    paddingVertical: 3,
-    paddingHorizontal: 10,
+    borderRadius: 4,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
   },
-  unitChipActive: { borderColor: theme.colors.accent },
-  unitChipText: { color: theme.colors.muted, fontSize: 10, fontWeight: '700' },
-  unitChipTextActive: { color: theme.colors.accent },
+  chipActive: { borderColor: theme.colors.accent },
+  chipText: { color: theme.colors.muted, fontSize: 9, fontWeight: '700' },
+  chipTextActive: { color: theme.colors.accent },
+  chipTextAccent: { color: theme.colors.accent, fontSize: 10, fontWeight: '700', letterSpacing: 1 },
   form: {
     backgroundColor: theme.colors.panel,
     borderColor: theme.colors.border,
@@ -375,23 +410,20 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     marginBottom: 12,
   },
-  field: { marginBottom: 10 },
+  field: { marginBottom: 12 },
   label: {
     color: theme.colors.muted,
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 1,
-    marginBottom: 4,
   },
   input: {
-    backgroundColor: theme.colors.inputBg,
-    borderColor: theme.colors.border,
-    borderWidth: 1,
-    borderRadius: theme.radius,
+    flex: 1,
     color: theme.colors.text,
     paddingHorizontal: 10,
     paddingVertical: 8,
     fontSize: 13,
+    outlineWidth: 0,
   },
   inputError: { borderColor: theme.colors.error },
   errorText: { color: theme.colors.error, fontSize: 11, marginTop: 4 },
